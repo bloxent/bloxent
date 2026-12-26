@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.2
+
+- Fixed: `byp validate` said that a theme would break when its code uses something a plugin in its own `vite.config` makes. It now draws the
+  parts with the theme's own plugins, aliases and defines
+- `byp move` in Docker tries beforehand what the start of 2.x will do to your nginx settings, on a copy, and names the line nginx would
+  refuse. Until now that only showed in the switch, and the old panel came back after three minutes
+- When the new panel does not answer in the switch, `byp move` says what its container says, not only that the old panel is back
+- `byp validate` gives a hint when a job runs every minute without a question first, or uses `runInBackground`. The guide has a new part
+  about work on a schedule
+- `byp build` lets the styles of an extension's pages come with its pages. Until now every page of the panel loaded all of them: for Files
+  37 KB, now 3 KB. Your own `vite.config` stays as it is, and nothing changes its place in the order of the styles
+- `byp validate` refuses styles that make every page of the panel slow, such as `body:has(.x) main`, and gives a hint about others with
+  `:has(...)` that cost time. The guide has the way around them
+- When the panel is down, `byp doctor` names the extension that stops it or does not fit it first, and guesses at the last change only when
+  nothing is known
+- `byp validate` says why a theme does not load, with the file and what it imports. Sometimes it said only that some parts would break
+
 ## 0.4.1
 
 0.4.0 was never published: this is the first version with what follows.

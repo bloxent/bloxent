@@ -436,7 +436,8 @@ mod tests {
         }
         let read = |bytes| Steady { from: Drip(30, bytes), window: Duration::from_millis(80), least: 500, begun: Instant::now(), got: 0 }.read_to_end(&mut Vec::new());
         assert!(read(1).unwrap_err().to_string().contains("too slowly"));
-        assert!(read(1000).unwrap() > 10_000);
+        // A busy machine can stand still for longer than the 80 ms here.
+        assert!((0..5).any(|_| read(1000).is_ok_and(|n| n > 10_000)));
         // A small file is there before the first look at the speed.
         assert_eq!(Steady { from: &b"ab"[..], window: Duration::from_secs(9), least: 500, begun: Instant::now(), got: 0 }.read_to_end(&mut Vec::new()).unwrap(), 2);
     }

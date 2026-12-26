@@ -309,8 +309,46 @@ pub fn validate(ui: &mut Ui, path: &str) -> Done {
     let print = content_hash(&package.files);
     card(ui, &package, &print);
     inspect(ui, &package, false)?;
+    let mut hints: Vec<String> = package.files.iter().filter(|(file, _)| file.ends_with(".php") && !file.contains("vendor/"))
+        .flat_map(|(file, bytes)| jobs(&String::from_utf8_lossy(bytes)).into_iter().map(move |hint| format!("{}: {hint}", package::plain(file)))).collect();
+    let some = |all: &[String]| {
+        let few: Vec<String> = all.iter().take(3).map(|s| package::plain(&s.chars().take(160).collect::<String>())).collect();
+        format!("{}{}", few.join(", "), if all.len() > 3 { format!(" and {} more", all.len() - 3) } else { String::new() })
+    };
+    let way = format!("Let the part inside mark what is around it with data-{}, and ask for that: docs/developers.md, Styles that keep the panel fast", package.manifest.id);
+    let styles = package::styles(&package.files);
+    if !styles.gates.is_empty() {
+        return Err(format!("These styles make every page of the panel slow, because they begin with :has(...) on something every page has: {}. {way}.", some(&styles.gates)));
+    }
+    if !styles.slow.is_empty() {
+        hints.push(format!("these styles cost time at every change inside what they begin with, because something wide follows :has(...): {}. {way}", some(&styles.slow)));
+    }
+    hints.iter().for_each(|hint| ui.step(Dot::Care, "Hint", hint));
     ui.line(&ui.bold("Ready to install."));
-    Ok(json!({"id": package.manifest.id, "version": package.manifest.version, "print": print}))
+    Ok(json!({"id": package.manifest.id, "version": package.manifest.version, "print": print, "hints": hints}))
+}
+
+/// Scheduled jobs that cost every panel something, also one where nothing is set up. Only a hint: the maker may have a reason.
+fn jobs(php: &str) -> Vec<&'static str> {
+    let code: String = php.lines().filter(|l| !["//", "*", "/*", "#"].iter().any(|c| l.trim_start().starts_with(c))).flat_map(|l| [l, "\n"]).collect();
+    // One job goes from $schedule-> to the ; that is not inside its brackets.
+    let one = |rest: &str| {
+        let mut deep = 0i32;
+        let end = rest.find(|c| {
+            deep += match c { '(' | '{' | '[' => 1, ')' | '}' | ']' => -1, _ => 0 };
+            c == ';' && deep <= 0
+        });
+        rest[..end.unwrap_or(rest.len())].to_string()
+    };
+    let all: Vec<String> = code.split("$schedule->").skip(1).map(one).collect();
+    let mut hints = Vec::new();
+    if all.iter().any(|job| (job.contains("->everyMinute()") || job.contains("->cron('* * * * *')")) && !job.contains("->when(") && !job.contains("->skip(")) {
+        hints.push("a job runs every minute without a question first. Add ->when(...), so that it rests while nothing is set up");
+    }
+    if all.iter().any(|job| job.contains("->runInBackground()")) {
+        hints.push("runInBackground starts PHP twice for each run. Short work on your own tables goes into ->call(...), work that asks another server into the queue");
+    }
+    hints
 }
 
 pub fn card(ui: &Ui, package: &Package, print: &str) {
@@ -1958,6 +1996,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         ui.step(Dot::Care, "Running", "another byp command is changing this panel right now, so what follows can be half way");
     }
     let down = look.state.crashed || matches!(look.web, Web::Broken(_));
+    let mut guess = None;
     if look.state.closed && !look.state.crashed {
         let (who, why) = if store.memory.closed { (". byp closed it and could not open it again", "Open it again.") } else { ("", "Open it again, if nobody is working on it.") };
         ui.step(Dot::Bad, "Panel", &format!("{}, in maintenance mode: visitors see an error page{who}", look.state.version));
@@ -1966,9 +2005,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         let why = if let Web::Broken(why) = &look.web { why.clone() } else if panel.falls().is_some() { "its container stops as soon as it starts".into() } else { "its own commands stop early".into() };
         ui.step(Dot::Bad, "Panel", &format!("{}, down: {why}", look.state.version));
         let last = store.points().iter().rev().find(|p| p.open()).and_then(|p| p.changes.last().map(|c| c.id.clone()));
-        if let Some(id) = last.filter(|id| look.state.extensions.get(id).is_some_and(|e| e.enabled)) {
-            fixes.push((format!("The last change was {id}, so it is the first to try."), format!("byp off {id}")));
-        }
+        guess = last.filter(|id| look.state.extensions.get(id).is_some_and(|e| e.enabled));
         fixes.push(("Byteprint can find the extension that causes it.".into(), "byp doctor --find".into()));
         fixes.push(("Turning every extension off brings the panel back if one of them is the cause.".into(), "byp off --all".into()));
     } else if let Some(name) = panel.falls() {
@@ -1986,6 +2023,10 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         Err(why) => ui.step(Dot::Care, "Fits", &format!("whether the extensions fit this panel could not be checked: {why}")),
     }
     let unfit = needs::tell(&fit, &look.state, down, ui, &mut fixes);
+    // Only a guess, so not beside one that is known not to fit.
+    if let Some(id) = guess.filter(|_| unfit.as_array().is_none_or(Vec::is_empty)) {
+        fixes.insert(0, (format!("The last change was {id}, so it is the first to try."), format!("byp off {id}")));
+    }
     let known = |mut all: Value| {
         for (key, value) in [("unfit", unfit.clone()), ("panel", json!(look.state.version)), ("php", json!(fit.php))] {
             all[key] = value;
@@ -2476,6 +2517,19 @@ mod tests {
         let silent: Vec<(String, String)> = ["a", "b", "c", "d", "e"].iter().map(|id| ((*id).into(), if *id == "c" { "gone" } else { "too often" }.into())).collect();
         assert_eq!(super::not_asked(&silent), ["a, b, d and 1 more: too often", "c: gone"]);
         assert!(super::not_asked(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_job_every_minute_wants_a_question() {
+        let asks = "$schedule->call(function () { a(); b(); })->when(fn () => Work::waits())->everyMinute();";
+        let plain = "$schedule->call([Work::class, 'run'])->everyMinute();";
+        assert!(jobs(asks).is_empty());
+        assert!(jobs("$schedule->call(fn () => 1)->hourly(); // ->runInBackground()").is_empty());
+        assert!(jobs(&format!("// {plain}\n * {plain}")).is_empty());
+        assert_eq!(jobs(&format!("{asks}\n{plain}")).len(), 1);
+        // A question somewhere behind it is not the question of this job.
+        assert_eq!(jobs(&format!("{plain}\n$query->when(true);")).len(), 1);
+        assert_eq!(jobs("$schedule->command('a:b')->cron('* * * * *')\n    ->runInBackground();").len(), 2);
     }
 
     #[test]

@@ -99,6 +99,7 @@ pub fn tell(answer: &Answer, state: &State, down: bool, ui: &mut Ui, fixes: &mut
     if by.is_empty() && !answer.panel.is_empty() {
         ui.step(Dot::Good, "Fits", &format!("this panel has everything the extensions use (panel {}, PHP {})", plain(&answer.panel), plain(&answer.php)));
     }
+    let known = by.values().flatten().any(|g| g.stops());
     let mut unfit = Vec::new();
     for (id, mut all) in by {
         all.sort_by_key(|g| !g.stops());
@@ -110,6 +111,8 @@ pub fn tell(answer: &Answer, state: &State, down: bool, ui: &mut Ui, fixes: &mut
             fixes.insert(0, (format!("{id} stops PHP on this panel, so every page is down. Without it the panel opens; its settings and data stay."), format!("byp off {id}")));
         } else if stops {
             fixes.push((format!("PHP cannot load a part of {id} here. Until there is a newer version, it is safer off."), format!("byp off {id}")));
+        } else if down && !known {
+            fixes.insert(0, (format!("{id} uses something this panel does not have, so it is the first to try."), format!("byp off {id}")));
         } else {
             fixes.push((format!("{id} uses something this panel does not have, so a part of it does not work. The panel and the others go on. A newer version of it may fit."), format!("byp update {id}")));
         }
@@ -142,6 +145,16 @@ mod tests {
         assert_eq!(fixes[0].1, "byp off x");
         assert_eq!(unfit[0]["stops"], true);
         assert!(unfit[0]["parts"][0].as_str().unwrap().starts_with("PHP cannot load"));
+    }
+
+    #[test]
+    fn on_a_dead_panel_the_one_that_does_not_fit_is_tried_first() {
+        let answer = Answer { panel: "2.1.0".into(), php: "8.5.0".into(), gone: vec![gone("class", "A", "is gone", "")] };
+        for (down, first) in [(true, "byp off x"), (false, "byp doctor --find")] {
+            let (mut ui, mut fixes) = (Ui::new(true, false), vec![(String::new(), "byp doctor --find".to_string())]);
+            tell(&answer, &State::default(), down, &mut ui, &mut fixes);
+            assert_eq!((fixes.len(), fixes[0].1.as_str()), (2, first));
+        }
     }
 
     #[test]

@@ -49,7 +49,13 @@ try {
         const begun = Date.now();
         await send('Page.navigate', { url: base + to });
         // Nothing under way and quiet for a second and a half: everything is there. What asks again and again ends the wait after 25 seconds.
-        while ((under.size || Date.now() - at < 1500) && Date.now() - begun < 25000) await wait(100);
+        // A browser that is busy for that long is quiet too, so the page has to stand first: its menu, and the server's own buttons.
+        const stands = name === 'server' ? '[...document.querySelectorAll("button")].filter((b) => b.offsetParent).length > 3' : '!!document.querySelector(\'a[href^="/server/"]\')';
+        let there = false;
+        while (!(there ||= await run(stands)) && Date.now() - begun < 25000) await wait(200);
+        if (!there) throw new Error(`The page ${to} did not open.`);
+        const stood = Date.now();
+        while ((under.size || Date.now() - Math.max(at, stood) < 1500) && Date.now() - begun < 25000) await wait(100);
         const scripts = await run(`performance.getEntriesByType('resource').filter((r) => /\\/extensions\\//.test(r.name) && /assets/.test(r.name)).length`);
         console.log(`${name}_kb ${Math.round(bytes / 1024)}\n${name}_requests ${requests}\n${name}_extension_files ${scripts}\n${name}_ready_ms ${at - begun}`);
     }

@@ -44,7 +44,7 @@ else
       curl -fsSL -o "$ctx/checksum.txt" "$url/checksum.txt"
       want=$(grep -oE '[0-9a-f]{64}' "$ctx/checksum.txt" | head -1)
       [ "$want" = "$(sha256sum "$ctx/blueprint-release.zip" | cut -d' ' -f1)" ] || die "checksum of Blueprint differs"
-      cp -r "${BLUEPRINT_EXTENSION:-E:/zrzur-work/byteprint/upstream/v1/todolistannounce}" "$ctx/extension"
+      cp -r "${BLUEPRINT_EXTENSION:?is missing: the folder of an extension for Blueprint}" "$ctx/extension"
       rm -rf "${ctx:?}/extension/.git"
       cp "$HERE/image/bp-build.sh" "$ctx/"
       heavy docker build -t $image-bp --build-arg PANEL=$image -f "$HERE/image/Dockerfile.blueprint" "$ctx"

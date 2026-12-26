@@ -151,6 +151,81 @@ It only runs while the extension is on. `byp remove` looks into the database, sa
 Before that it saves the database, so `byp undo --with-database` can bring everything back.
 With `conf.yml` it is a script: [recipes.md](recipes.md#cleaning-up-on-removal).
 
+## Work on a schedule
+
+The panel runs the jobs of all extensions one after the other, and the schedules of the servers wait there too. So a job is short and
+asks first whether there is anything to do:
+
+```php
+$this->registerSchedule(function (Schedule $schedule): void {
+    // Your own tables only: it runs inside the panel's planner, a few milliseconds.
+    $schedule->call([Tidy::class, 'run'])->name('my-extension:tidy')
+        ->when(fn () => Tidy::hasWork())->dailyAt('03:17');
+    // Asks a server outside: only handed over here, the queue does the work.
+    $schedule->call(fn () => AskNodes::dispatch())->name('my-extension:ask')
+        ->when(fn () => AskNodes::hasWork())->everyFiveMinutes();
+});
+```
+
+- `->when(...)` is one cheap question, such as `exists()` on your own table. With nothing set up, no job of yours runs.
+- `->call(...)` does work on your own tables, and a bounded piece of it: so many rows, the rest next time.
+- **Whatever asks a node, a database host or any address outside goes to the queue.** One slow node would hold up the schedules of every
+  server. Dispatch one unique job, and look at the time before every request:
+
+```php
+final class AskNodes implements ShouldQueue, ShouldBeUnique
+{
+    use Dispatchable, InteractsWithQueue, Queueable;
+
+    public int $timeout = 50;
+    public int $tries = 1;
+    public int $uniqueFor = 120;
+
+    public function handle(): void
+    {
+        $end = microtime(true) + 40;
+        foreach ($this->waiting() as $one) {
+            if (microtime(true) + 5 > $end) {
+                return; // The rest next time.
+            }
+            rescue(fn () => Http::timeout(5)->get($one->url));
+        }
+    }
+}
+```
+
+- Leave out a server that did not answer for a while, so that it does not eat the time of the others.
+- Not everything at minute 0. Give daily and hourly work a minute of its own: `dailyAt('03:17')`, `hourlyAt(17)`.
+- No `runInBackground()`: it starts PHP a second time only to say that the job ended. `byp validate` gives a hint about it, and about a job
+  that runs every minute without a question.
+
+## Styles that keep the panel fast
+
+`byp build` splits your styles. What your start file (`client.tsx`) draws itself is there on every page of the panel. All the rest comes with
+the first of your own pages or parts that is loaded with `import()`, before it is drawn, and in the order you wrote it. So load your pages that
+way (`() => import('./Page')`), and draw little in the start file. When you put class names together, let the code name their beginning or
+end (`` `my-${kind}` ``): then the rules for them stay with the start file. Building with `vite` alone leaves everything in one piece.
+
+Rules on the pages count too. Two kinds of rules with `:has(...)` cost time at every
+small change of a page. `byp validate` names both in your built styles:
+
+| Rule | |
+|---|---|
+| `body:has(.my-bar) main`, `div:has(.my-x) button` | Refused. It begins with something every page has, and no class stands at the end. One such rule took a small change from 1 to 7 ms to 30 to 55 ms (Chrome, 48 extensions), until the page was loaded again |
+| `[role='dialog']:has(.my-form) button` | A hint. It costs time inside that element while it is there |
+| `.my-row:has(.my-new) .my-name`, `.my-choice:has(:checked)` | Fine: a class at the end, or nothing after it |
+
+The way around: the part inside marks what is around it, with a data attribute that has the full id of your extension.
+
+```tsx
+const mark = (part: HTMLElement | null) => {
+    const around = part?.closest("[role='dialog']");
+    around?.setAttribute('data-my-extension', '');
+    return () => around?.removeAttribute('data-my-extension');
+};
+// <form ref={mark}>, and in the styles: [role='dialog'][data-my-extension] button { … }
+```
+
 ## Rules that keep panels safe
 
 - Check permissions in PHP. Hiding a button protects nothing.

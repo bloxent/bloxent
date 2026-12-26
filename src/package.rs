@@ -215,6 +215,22 @@ pub fn design(manifest: &Manifest, files: &Files) -> style::Findings {
     all
 }
 
+/// The built styles as they are, for what makes pages slow. A theme is asked too, its styles are everywhere.
+pub fn styles(files: &Files) -> style::Findings {
+    let mut all = style::Findings::default();
+    for (_, bytes) in files.iter().filter(|(path, _)| path.starts_with("dist/") && path.ends_with(".css") && !path.ends_with("theme-source.css"))
+    {
+        let found = style::check(&String::from_utf8_lossy(bytes), "", "");
+        all.slow.extend(found.slow);
+        all.gates.extend(found.gates);
+    }
+    for list in [&mut all.slow, &mut all.gates] {
+        list.sort();
+        list.dedup();
+    }
+    all
+}
+
 /// What stays with the developer: the panel needs none of it. Hidden files (.env, .git) stay as well.
 const LEFT_OUT: &[&str] = &["node_modules", "after", "package.json", "package-lock.json", "tsconfig.json", "vite.config.mjs", "postcss.config.mjs"];
 

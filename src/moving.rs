@@ -1274,7 +1274,11 @@ fn switching(work: &mut Work, plan: &Plan, ui: &mut Ui, off: &mut Option<Instant
     let here = work.here();
     let _ = here.sh("exec php -d display_errors=0 -r \"$1\"", &[FORGET], &[], true);
     if docker {
-        answers(&here, work, "", 90)?;
+        answers(&here, work, "", 90).map_err(|why| {
+            let name = work.j.compose.as_ref().map_or("", |c| &c.container);
+            let log = crate::panel::docker().args(["logs", "--tail", "60", name]).output().map(|o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned()).unwrap_or_default();
+            format!("{}{}", ended(&why), last_words(&log, &real.password))
+        })?;
     } else {
         answers(&here, work, &secret, 6)?;
     }
@@ -1838,7 +1842,40 @@ fn prepare_docker(work: &mut Work, plan: &Plan, ui: &mut Ui) -> Result<(), Strin
         site::say("docker", &["pull", "-q", &image]).map_err(|why| format!("{image} could not be downloaded: {why}"))?;
     }
     ui.step(Dot::Good, "Download", &image);
-    helper(work, &image)
+    helper(work, &image)?;
+    let said = work.new_panel().run(NGINX_LATER, &[], &[], true, Some((0, 0)))?.text();
+    if said.trim().is_empty() { Ok(()) } else { Err(refused(&said)) }
+}
+
+/// Lets the start of 2.x do to a copy of nginx's settings what it will do to the real ones, and prints why nginx refuses that, if it does.
+/// The real ones are on a volume that the running panel uses too, so nothing here writes to them. A start byp does not know is not judged.
+const NGINX_LATER: &str = r#"s=/app/.github/docker/entrypoint.sh a='if [ ! -f /etc/nginx/http.d/panel.conf ]; then'
+grep -qxF "$a" "$s" && grep -qx 'nginx -t' "$s" && d=$(mktemp -d) || exit 0
+trap 'rm -rf "${d:?}"' EXIT
+cp -a /etc/nginx/. "$d/" || exit 0
+find "$d/http.d" -type f -exec sed -i "s#/etc/nginx/http\.d#$d/http.d#g" {} +
+{ echo 'set -eu'; echo 'cd /app'; awk -v a="$a" '$0 == a { on = 1 } $0 == "nginx -t" { exit } on' "$s" | sed "s#/etc/nginx/http\.d#$d/http.d#g"; } > "$d/start"
+sh "$d/start" >/dev/null 2>&1 || exit 0
+sed -i "s#/etc/nginx/http\.d#$d/http.d#g" "$d/nginx.conf"
+nginx -t -c "$d/nginx.conf" 2>&1 | grep -m1 emerg | sed "s#$d/#/etc/nginx/#g""#;
+
+fn refused(said: &str) -> String {
+    let own = if said.contains("duplicate location \"/assets/") { " You have a part of your own for /assets/ in another file. Put it into panel.conf itself, then move again." } else { " Correct that line, then move again." };
+    format!("2.x adds to the settings of nginx when it starts, and nginx refuses them then: {}.{own}", v1::why(said))
+}
+
+/// What a container that does not answer says itself. The password of the database never comes along.
+fn last_words(log: &str, password: &str) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for line in log.lines().map(|l| if password.is_empty() { l.to_string() } else { l.replace(password, "***") }).map(|l| plain(&l.trim().chars().take(240).collect::<String>())) {
+        // A container that starts again and again says the same each time.
+        if !line.is_empty() && !lines.contains(&line) {
+            lines.push(line);
+        }
+    }
+    let bad: Vec<String> = lines.iter().filter(|l| ["emerg", "error", "fatal", "failed"].iter().any(|w| l.to_lowercase().contains(w))).cloned().collect();
+    let of = if bad.is_empty() { lines } else { bad };
+    if of.is_empty() { String::new() } else { format!(" The new container says itself: {}", of[of.len().saturating_sub(3)..].join(" / ")) }
 }
 
 fn helper(work: &mut Work, image: &str) -> Result<(), String> {
@@ -2070,6 +2107,17 @@ fn until_there(panel: &Panel) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_silent_container_speaks_for_itself() {
+        let log = "starting\nnginx: [emerg] duplicate location \"/assets/\" in /etc/nginx/http.d/panel.conf:33\nstarting\nnginx: [emerg] duplicate location \"/assets/\" in /etc/nginx/http.d/panel.conf:33\n";
+        assert_eq!(last_words(log, ""), " The new container says itself: nginx: [emerg] duplicate location \"/assets/\" in /etc/nginx/http.d/panel.conf:33");
+        assert_eq!(last_words("a\nerror: no way in with s3cret\nb", "s3cret"), " The new container says itself: error: no way in with ***");
+        assert_eq!(last_words("one\ntwo\nthree\nfour", "x"), " The new container says itself: two / three / four");
+        assert_eq!(last_words("\n", "x"), "");
+        assert!(refused(log).contains("into panel.conf itself"));
+        assert!(!refused("nginx: [emerg] unknown directive").contains("panel.conf"));
+    }
 
     fn note(step: Step) -> Journal {
         Journal {

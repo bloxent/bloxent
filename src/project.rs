@@ -131,6 +131,7 @@ pub fn kit(folder: &Path) -> Result<(), String> {
         return Err(".kit or node_modules is a link. Delete it and run this again.".into());
     }
     write(&folder.join(".kit/pterodactyl-sdk.tgz"), SDK)?;
+    write(&folder.join(".kit/build.config.mjs"), include_bytes!("../kit/build.config.mjs"))?;
     write(&folder.join(".kit/check.config.mjs"), include_bytes!("../kit/check.config.mjs"))?;
     write(&folder.join(".kit/check.spec.tsx"), include_bytes!("../kit/check.spec.tsx"))
 }
@@ -248,7 +249,7 @@ fn trouble(said: &str) -> String {
 pub fn build(ui: &mut Ui, folder: &Path) -> Result<(), String> {
     let runner = ready(ui, folder)?;
     ui.busy("Building");
-    let (fine, said) = runner.run(folder, &["node", "node_modules/vite/bin/vite.js", "build", "--logLevel", "error"])?;
+    let (fine, said) = runner.run(folder, &["node", "node_modules/vite/bin/vite.js", "build", "--config", ".kit/build.config.mjs", "--logLevel", "error"])?;
     ui.quiet();
     if !fine {
         return Err(format!("It does not build yet.\n{}", trouble(&said)));
@@ -294,8 +295,11 @@ fn verdict(answer: &Value) -> Result<u64, String> {
     let mut late: Vec<String> = Vec::new();
     for file in answer["testResults"].as_array().into_iter().flatten() {
         let tests = file["assertionResults"].as_array().cloned().unwrap_or_default();
-        if tests.is_empty() {
-            wrong.push(plain(file["message"].as_str().unwrap_or("The theme does not load.").lines().next().unwrap_or("")));
+        // A theme that does not load: its tests are there, but none of them ran.
+        if tests.is_empty() || (file["status"] == "failed" && !tests.iter().any(|t| t["status"] == "failed")) {
+            let said = file["message"].as_str().and_then(|m| m.lines().next()).filter(|m| !m.trim().is_empty()).unwrap_or("The theme does not load.");
+            let import = said.strip_prefix("Failed to resolve import \"").and_then(|rest| rest.split_once("\" from \"")).and_then(|(what, rest)| Some((what, rest.split_once('"')?.0)));
+            wrong.push(plain(&import.map_or(said.to_string(), |(what, from)| format!("{from} imports {what}, and there is no such file and no plugin of vite.config makes it."))));
         }
         for test in tests.iter().filter(|t| t["status"] == "failed") {
             // All that vitest's JSON says about a test that ran out of time.
@@ -446,6 +450,15 @@ mod tests {
         assert!(verdict(&answer(&[late])).unwrap_err().contains("took too long"));
         let both = verdict(&answer(&[late, broken])).unwrap_err();
         assert!(both.contains("would break") && both.contains("page.home: it has no title") && !both.contains("STACK"));
+    }
+
+    #[test]
+    fn a_theme_that_does_not_load_says_why() {
+        let answer = |message: &str| json!({"success": false, "testResults": [{"status": "failed", "message": message, "assertionResults": [{"status": "skipped", "failureMessages": []}]}]});
+        let said = verdict(&answer("Failed to resolve import \"virtual:a\" from \"src/A.tsx\". Does the file exist?")).unwrap_err();
+        assert!(said.contains("src/A.tsx imports virtual:a, and there is no such file"), "{said}");
+        assert!(verdict(&answer("a is not defined\n    at b")).unwrap_err().ends_with("\na is not defined"));
+        assert!(verdict(&answer("")).unwrap_err().ends_with("\nThe theme does not load."));
     }
 
     #[test]

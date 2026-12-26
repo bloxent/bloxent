@@ -2,9 +2,13 @@
 export MSYS_NO_PATHCONV=1
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })
 STATE=$HERE/.state
-GATE=${BYTEPRINT_GATE:-E:/zrzur-work/byteprint/gate.sh}
+# BYTEPRINT_GATE: a script that lets heavy work wait for its turn, for a computer that others use too.
+GATE=${BYTEPRINT_GATE:-}
 die() { echo "move bench: $*" >&2; exit 1; }
-heavy() { if [ -f "$GATE" ]; then bash "$GATE" test "$@"; else "$@"; fi; }
+heavy() {
+  if [ -z "$GATE" ]; then echo "move bench: BYTEPRINT_GATE is not set, so this does not wait for a turn" >&2; "$@"
+  elif [ -f "$GATE" ]; then bash "$GATE" test "$@"; else die "BYTEPRINT_GATE names $GATE, and that is not there"; fi
+}
 rand() { head -c 64 /dev/urandom | base64 | tr -dc 'a-zA-Z0-9' | head -c "${1:-24}"; }
 have_image() { docker image inspect "$1" >/dev/null 2>&1; }
 kind_of() {
