@@ -13,7 +13,7 @@ use Pterodactyl\Services\Extensions\ExtensionPermissionRegistry;
 use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Pterodactyl\Services\Extensions\ExtensionSettingsRegistry;
 
-/** What the page Byteprint shows. It only reads: whatever changes something goes through the panel's own addresses or through byp. */
+/** What the page Byteprint shows. It only reads: what changes something is in Work, goes through the panel's own addresses, or through byp. */
 class Home
 {
     /** Games with extensions of their own, and how their eggs are recognised by name, start line or image. */
@@ -42,6 +42,10 @@ class Home
             'pages' => (object) $extensions->configuredEnabled()->map(fn (ExtensionManifest $one): array => $this->pages($one, 'admin'))->filter()->all(),
             // Those with a form on the page Extensions of the panel.
             'forms' => $extensions->configuredEnabled()->keys()->filter(fn (string $id): bool => rescue(fn (): bool => $settings->get($id) !== null, false, false))->values()->all(),
+            // Done from this page, and the version each could go back to.
+            'did' => (array) $own->get('did'),
+            'nightly' => (bool) $own->get('nightly'),
+            'before' => (object) $this->before($extensions),
             'games' => $this->games(),
             'waiting' => $this->waiting($extensions),
             'icons' => hash('xxh3', $extensions->discovered()->map(fn (ExtensionManifest $one): string => "$one->id $one->version")->implode(',')),
@@ -55,10 +59,26 @@ class Home
         return array_values(array_filter(is_array($notes) ? $notes : [], static fn ($one): bool => is_array($one) && isset($one['id']) && $extensions->discovered()->has($one['id']) && ! $on->has($one['id'])));
     }
 
-    /** What others offer. Asked by the panel, never by the browser. */
-    public function shelf(Shelf $shelf): JsonResponse
+    /** @return array<string, array{version: string, time: int, data: bool}> */
+    private function before(ExtensionRepository $extensions): array
     {
-        return new JsonResponse($shelf->read());
+        $before = [];
+        foreach (Before::all() as $id => $copy) {
+            $one = $extensions->discovered()->get($id);
+            if ($one !== null && $one->version !== $copy['version']) {
+                $steps = array_map(static fn (string $file): string => basename($file, '.php'), glob($one->path('database', 'migrations').'/*.php') ?: []);
+                // The version of now made steps in the database that the one before does not know.
+                $before[$id] = ['version' => $copy['version'], 'time' => $copy['time'], 'data' => array_diff($steps, $copy['steps']) !== []];
+            }
+        }
+
+        return $before;
+    }
+
+    /** What others offer. Asked by the panel, never by the browser. */
+    public function shelf(Request $request, Shelf $shelf): JsonResponse
+    {
+        return new JsonResponse($shelf->read($request->boolean('fresh')));
     }
 
     public function one(string $id, ExtensionRepository $extensions, ExtensionPermissionRegistry $rights): JsonResponse

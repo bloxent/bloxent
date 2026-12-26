@@ -1240,6 +1240,12 @@ done"#;
     }
 
     /// Every file of the installed extensions, by extension id.
+    /// What the page Byteprint wrote down about the files it installed itself. Nothing there is no fault.
+    pub fn page_prints(&self) -> BTreeMap<String, String> {
+        const READ: &str = "for f in var/byteprint-before/prints.json storage/app/byteprint-before/prints.json; do [ ! -f \"$f\" ] || exec cat \"$f\"; done";
+        self.sh(READ, &[], &[], false).ok().and_then(|read| serde_json::from_slice(&read.out).ok()).unwrap_or_default()
+    }
+
     pub fn files(&self) -> Result<BTreeMap<String, Files>, String> {
         let got = self.sh("tar -cf - --exclude=node_modules -C extensions .", &[], &[], true)?;
         if !got.ok {

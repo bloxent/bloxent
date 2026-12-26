@@ -6,6 +6,7 @@ import More from './more.js';
 import One, { isNewer } from './one.js';
 import { Build, History, Themes } from './rest.js';
 import { Go, Icons, Open, Out, say } from './ui.js';
+import { Bar } from './work.js';
 import { direction, language, t } from './words.js';
 
 const tabs = { overview: Home, more: More, themes: Themes, history: History, build: Build };
@@ -39,6 +40,8 @@ export default function Page() {
     const active = looks.find((one) => one.active);
     const installed = (extensions.data?.data ?? []).filter((one) => one.id !== 'byteprint' && !looks.some((look) => look.id === one.id));
     const offered = new Map((shelf.data?.extensions ?? []).map((one) => [one.id, one]));
+    const every = [...(extensions.data?.data ?? []).filter((one) => one.id === 'byteprint'), ...installed, ...looks];
+    const version = every.find((one) => one.id === 'byteprint')?.version;
     const data = {
         id,
         part: search.part,
@@ -50,20 +53,26 @@ export default function Page() {
         studio: active && notes.data?.pages?.[active.id]?.[0],
         shelf: shelf.data,
         shelfPending: shelf.isPending,
-        askAgain: () => shelf.refetch(),
-        updates: [...installed, ...looks].map((one) => offered.get(one.id)).filter((one) => one && isNewer(one.version, [...installed, ...looks].find((other) => other.id === one.id).version)),
+        askAgain: async () => {
+            await http.get('/api/admin/extensions/byteprint/list?fresh=1').catch(() => {});
+
+            return shelf.refetch();
+        },
+        updates: every.map((one) => [offered.get(one.id), one]).filter(([one, here]) => one?.file && isNewer(one.version, here.version)).map(([one]) => one),
         refresh: () => Promise.all(all.map((query) => query.refetch())),
     };
     say(notes.data?.state?.at);
     const View = id ? One : tabs[tab];
+    const lit = id && !every.some((one) => one.id === id) ? 'more' : tab;
 
     return h(PageContentBlock, { title: 'Byteprint' },
         h('div', { className: 'byp-page', dir: direction, lang: language },
-            h('header', { className: 'byp-head' }, h(Mark), h('h1', {}, 'Byteprint'), notes.data?.state?.byp && h('bdi', { className: 'byp-soft' }, notes.data.state.byp)),
+            h('header', { className: 'byp-head' }, h(Mark), h('h1', {}, 'Byteprint'), version && h('bdi', { className: 'byp-soft' }, version)),
             h('nav', { className: 'byp-tabs', 'aria-label': 'Byteprint', ref: row },
-                Object.keys(tabs).map((name) => h(Go, { key: name, to: name === 'overview' ? {} : { tab: name }, className: 'byp-tab', 'aria-current': tab === name && !id ? 'page' : undefined, 'data-on': tab === name ? '' : undefined }, t(`tab_${name}`))),
+                Object.keys(tabs).map((name) => h(Go, { key: name, to: name === 'overview' ? {} : { tab: name }, className: 'byp-tab', 'aria-current': tab === name && !id ? 'page' : undefined, 'data-on': lit === name ? '' : undefined }, t(`tab_${name}`))),
                 data.studio && h(Open, { path: data.studio.path, className: 'byp-tab' }, data.studio.label)),
             error ? h(Alert, { type: 'danger' }, httpErrorToHuman(error)) : all.some((query) => query.isPending) ? h(Spinner, { centered: true }) : h('div', { key: id ?? tab, className: 'byp-view' }, h(Icons.Provider, { value: icons.data ?? (icons.isError ? {} : null) }, h(View, data))),
+            h(Icons.Provider, { value: icons.data ?? (icons.isError ? {} : null) }, h(Bar)),
             h('footer', { className: 'byp-foot' }, h(Out, { to: 'https://zrzur.com' }, t('madeBy')), h(Out, { to: 'https://zrzur.cc/zrzur' }, t('help')))),
     );
 }

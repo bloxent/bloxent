@@ -20,6 +20,8 @@ for folder in sorted(p.parent for p in (ROOT / "extensions").glob("*/extension.j
     (folder / entry["file"].replace(".byp", ".pteroext")).unlink()
     entries.append(entry)
 (OUT / "list.json").write_text(json.dumps({"format": 1, "extensions": entries, "kits": KITS}, indent=2) + "\n", encoding="utf-8", newline="\n")
+# The page Byteprint as a file, for whoever uploads it in the panel instead of using the install line.
+subprocess.run([sys.argv[1], "admin", str(OUT)], check=True, stdout=subprocess.DEVNULL)
 # The same public key byp carries itself. Empty as long as releases are not signed.
 key = "".join(l.strip() for l in (ROOT / "release-key.pub").read_text(encoding="utf-8").splitlines() if not l.startswith("-----"))
 install = (ROOT / "install.sh").read_text(encoding="utf-8")

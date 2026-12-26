@@ -9,7 +9,7 @@ use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Throwable;
 
 /**
- * The extension list byp uses. The panel asks for it at most every six hours, and only when an administrator opens the page; a picture once a week.
+ * The extension list byp uses. The panel asks for it at most every six hours, and only when an administrator opens the page or wants updates at night; a picture once a week.
  * Kept in files, because pictures have no place in the memory of a cache server.
  */
 class Shelf
@@ -20,25 +20,27 @@ class Shelf
 
     private const int LARGEST = 2097152;
 
+    private const int PACKAGE = 52428800;
+
     public function __construct(private readonly ExtensionRepository $extensions) {}
 
     /** @return array{at: ?int, why: ?string, kits: list<array<string, mixed>>, extensions: list<array<string, mixed>>} */
-    public function read(): array
+    public function read(bool $fresh = false): array
     {
         $address = $this->address();
         if ($address === null) {
             return ['at' => null, 'why' => 'local', 'kits' => [], 'extensions' => []];
         }
-        $key = 'byteprint:list:'.sha1($address);
+        $key = 'byteprint:list-2:'.sha1($address);
         $kept = $this->keep()->get($key);
-        if (is_array($kept) && $kept['at'] > time() - 21600) {
+        if (is_array($kept) && $kept['at'] > time() - ($fresh ? 30 : 21600)) {
             return $kept;
         }
         $failed = $key.':failed';
         if (! $this->keep()->has($failed)) {
             $list = json_decode((string) $this->fetch($address, self::LARGEST), true);
             if (is_array($list) && ($list['format'] ?? null) === 1 && is_array($list['extensions'] ?? null)) {
-                $new = ['at' => time(), 'why' => null, 'kits' => $this->kits($list['kits'] ?? []), 'extensions' => $this->entries($list['extensions'], $address)];
+                $new = ['at' => time(), 'why' => null, 'kits' => $this->kits($list['kits'] ?? []), 'extensions' => $this->entries([...$list['extensions'], ...$this->own($list['byteprint'] ?? null)], $address)];
                 $this->keep()->put($key, $new, 2592000);
 
                 return $new;
@@ -49,6 +51,43 @@ class Shelf
 
         // An older answer is better than none.
         return is_array($kept) ? $kept : ['at' => null, 'why' => 'away', 'kits' => [], 'extensions' => []];
+    }
+
+    /** @return array<string, mixed>|null */
+    public function entry(string $id): ?array
+    {
+        return collect($this->read()['extensions'])->firstWhere('id', $id);
+    }
+
+    /** @return list<array<string, mixed>> what is installed here and newer in the list */
+    public function newer(): array
+    {
+        $here = $this->extensions->discovered();
+
+        return array_values(array_filter($this->read()['extensions'], static fn (array $one): bool => $one['file'] !== null && $here->has($one['id']) && version_compare($one['version'], $here->get($one['id'])->version, '>')));
+    }
+
+    /** Brings the package into a file of its own, with exactly the content the list names. Whoever asks deletes the file. */
+    public function package(array $one): string
+    {
+        if (($one['file'] ?? null) === null) {
+            throw new Refused('gone');
+        }
+        $bytes = $this->fetch($one['file'], self::PACKAGE, 60) ?? throw new Refused('away');
+        if (! hash_equals($one['sha256'], hash('sha256', $bytes))) {
+            throw new Refused('checksum');
+        }
+        $file = tempnam(sys_get_temp_dir(), 'byp');
+        if ($file === false || file_put_contents($file, $bytes) !== strlen($bytes)) {
+            throw new Refused('failed', 'Cannot write into '.sys_get_temp_dir().'.');
+        }
+
+        return $file;
+    }
+
+    public static function nightly(): bool
+    {
+        return (bool) app(ExtensionRepository::class)->settings('byteprint')->get('nightly');
     }
 
     public function picture(string $id, string $name): ?string
@@ -87,16 +126,16 @@ class Shelf
         return str_starts_with($said, 'https://') ? $said : null;
     }
 
-    private function fetch(string $address, int $most): ?string
+    private function fetch(string $address, int $most, int $seconds = 10): ?string
     {
         try {
-            $answer = Http::timeout(8)->connectTimeout(4)->withOptions(['stream' => true, 'allow_redirects' => ['max' => 3, 'protocols' => ['https']]])->get($address);
+            $answer = Http::timeout(max(8, $seconds - 2))->connectTimeout(4)->withOptions(['stream' => true, 'allow_redirects' => ['max' => 3, 'protocols' => ['https']]])->get($address);
             if (! $answer->successful()) {
                 return null;
             }
             $body = $answer->toPsrResponse()->getBody();
             $bytes = '';
-            $end = microtime(true) + 10;
+            $end = microtime(true) + $seconds;
             while (! $body->eof()) {
                 $bytes .= $body->read(65536);
                 if (strlen($bytes) > $most || microtime(true) > $end) {
@@ -123,12 +162,14 @@ class Shelf
             }
             $text = fn (string $key, int $most): ?string => is_string($one[$key] ?? null) ? mb_substr($one[$key], 0, $most) : null;
             $source = $text('source', 300);
+            $sum = strtolower($text('sha256', 80) ?? '');
             $found[$one['id']] = [
                 'id' => $one['id'], 'version' => mb_substr($one['version'], 0, 40), 'name' => $text('name', 80) ?? $one['id'], 'description' => $text('description', 400),
-                'theme' => ($one['type'] ?? null) === 'theme', 'author' => $text('author', 80), 'date' => $text('date', 10), 'notes' => $text('notes', 4000),
+                'theme' => ($one['type'] ?? null) === 'theme', 'author' => $text('author', 80), 'date' => $text('date', 10), 'time' => is_int($one['time'] ?? null) ? $one['time'] : null, 'notes' => $text('notes', 4000),
                 'keywords' => array_slice(array_values(array_filter((array) ($one['keywords'] ?? []), is_string(...))), 0, 20),
                 'source' => $source !== null && str_starts_with($source, 'https://') ? $source : null,
-                'icon' => $this->icon($one['icon'] ?? null, $list),
+                'icon' => $this->near($one['icon'] ?? null, $list, 'raw.githubusercontent.com'),
+                'file' => preg_match('/^[0-9a-f]{64}$/D', $sum) === 1 ? $this->near($one['file'] ?? null, $list, 'github.com') : null, 'sha256' => $sum,
             ];
         }
         ksort($found);
@@ -136,18 +177,24 @@ class Shelf
         return array_values($found);
     }
 
-    /** Only from where the list itself is, or from GitHub: a list must not send the panel to other machines. */
-    private function icon(mixed $icon, string $list): ?string
+    /** This page itself, which the list names apart from the others: nobody installs it from the list by name. */
+    private function own(mixed $one): array
     {
-        if (! is_string($icon) || $icon === '' || strlen($icon) > 400) {
+        return is_array($one) ? [['id' => 'byteprint', 'name' => 'Byteprint', 'source' => 'https://github.com/byteprinthq/byteprint', ...$one, 'id' => 'byteprint']] : [];
+    }
+
+    /** Only from where the list itself is, or from GitHub: a list must not send the panel to other machines. */
+    private function near(mixed $what, string $list, string $github): ?string
+    {
+        if (! is_string($what) || $what === '' || strlen($what) > 400) {
             return null;
         }
-        if (! str_contains($icon, '://')) {
-            $icon = preg_match('~^[\w./-]+$~D', $icon) && ! str_contains($icon, '..') ? preg_replace('~/[^/]*$~D', '/', $list).ltrim($icon, '/') : '';
+        if (! str_contains($what, '://')) {
+            $what = preg_match('~^[\w./+-]+$~D', $what) && ! str_contains($what, '..') ? preg_replace('~/[^/]*$~D', '/', $list).ltrim($what, '/') : '';
         }
-        $host = parse_url($icon, PHP_URL_HOST);
+        $host = parse_url($what, PHP_URL_HOST);
 
-        return str_starts_with($icon, 'https://') && ($host === 'raw.githubusercontent.com' || $host === parse_url($list, PHP_URL_HOST)) ? $icon : null;
+        return str_starts_with($what, 'https://') && ($host === $github || $host === parse_url($list, PHP_URL_HOST)) ? $what : null;
     }
 
     /** @return list<array<string, mixed>> */

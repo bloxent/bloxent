@@ -2,7 +2,7 @@
 
 Install, update and undo extensions and themes for **Pterodactyl v2**, and build your own. By Zrzur.
 
-![The page of Byteprint in the admin area: what is installed, what was changed, what needs you](art/page.webp)
+![The page of Byteprint in the admin area: the newest extensions, each installed with one press, and a file of your own](art/page.webp)
 
 The panel can install an extension by itself, but it does not look at the result: one that crashes the panel is
 reported as installed. `byp` looks. If the panel is worse afterwards, everything goes back.
@@ -37,7 +37,14 @@ Less, with this behind `sh`:
 | ` -s -- --only-tool` | Only `byp` and its page |
 | ` -s -- --remove` | Takes `byp` and its page out again. Your panel stays as it is |
 
-Then any extension with the address of its page on GitHub, or by its name:
+**Without a terminal**, when you only have the website of your panel: download `byteprint-<version>.pteroext` from the
+[newest release](https://github.com/byteprinthq/byteprint/releases/latest), then in the panel **Admin, Extensions, Install**, with **Enable after install**.
+
+Either way you do this once. From then on everything happens in the panel, on the page **Admin, Byteprint**: the newest extensions, installed with
+one press, updates one by one, all together or by themselves at night, your own `.pteroext` files by dropping them on the page, the version before
+when you do not like the new one, and the updates of Byteprint itself.
+
+On the machine you get any extension with the address of its page on GitHub, or by its name:
 
     byp install https://github.com/byteprinthq/saves
     byp install saves

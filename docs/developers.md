@@ -127,6 +127,37 @@ In `dist/client.js` the value is `config.title`, where `config` comes from `setu
 `->frontend()` sends the value to every browser. **Never use it for a key or
 password.** Those get `->secret()` and stay on the server.
 
+**In other languages:** the panel names settings in its own language, because it reads them before it knows who is looking. The page Byteprint shows the
+reader's. Put the words into `resources/lang/<language>/settings.php` and call `$this->loadExtensionTranslations()`:
+
+```php
+return [
+    'days' => [
+        'label' => 'Days to keep',
+        'help' => 'Older ones are removed.',
+        'options' => [
+            '30' => 'A month',
+        ],
+    ],
+];
+```
+
+A text without words stays as it is in the code.
+
+## Quick with many others
+
+The panel goes through all its routes again for every extension it starts, and it starts all of them for every page. Leave yours out while nobody asks for
+them; the class [OwnRoutes](https://github.com/byteprinthq/starter/blob/main/php/OwnRoutes.php) says when:
+
+```php
+if (OwnRoutes::needed($this->id())) {
+    $this->registerApiRoutes();
+}
+```
+
+Do not build an address with `route()` from them then; `url()` always works. Ask the database nothing in `boot()`, and give a command on the schedule a
+`->when(…)` with one small question: without it a whole PHP starts every time to find nothing.
+
 ## When it is removed
 
 One rule for every extension:
@@ -146,6 +177,19 @@ Event::listen(function (ExtensionRemoving $event): void {
 ```
 
 This goes into `boot()`, with `use Illuminate\Support\Facades\Event;` and `use Pterodactyl\Events\Extensions\ExtensionRemoving;`.
+Two events, and only the first can use your classes. `ExtensionRemoving` comes while everything is still there. `ExtensionRemoved` comes when your
+files are deleted: a class of yours that was not loaded by then is not found, the panel only writes that into its log, tables and folders stay, and
+the listeners of other extensions after yours are not called either. If you need the second one, because nothing may go before the removal has
+worked, load what it uses in the first:
+
+```php
+Event::listen(function (ExtensionRemoving $event): void {
+    if ($event->manifest->id === $this->id()) {
+        array_map(class_exists(...), [Store::class, Options::class]); // exactly those that the other listener uses
+    }
+});
+```
+
 `Schema::drop` alone is wrong: the panel would think that the migration still counts, and a new install would be without tables.
 It only runs while the extension is on. `byp remove` looks into the database, says which tables stayed and how to catch up.
 Before that it saves the database, so `byp undo --with-database` can bring everything back.

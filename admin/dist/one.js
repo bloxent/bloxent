@@ -6,21 +6,21 @@ import { gameNames, groupOf } from './known.js';
 import Form from './form.js';
 import { settingsOf } from './home.js';
 import { Trouble, stateOf } from './trouble.js';
-import { Box, Command, Dot, Face, Go, Icon, Lines, Open, Out, useAction } from './ui.js';
+import { Coming, Pictures } from './offer.js';
+import { Box, Command, Dot, Face, Go, Icon, Lines, Open, Out, useAction, Said } from './ui.js';
+import { Act, start } from './work.js';
 import { aboutOf, day, has, language, list, nameOf, t } from './words.js';
-
-const picture = (id, name) => `/api/admin/extensions/byteprint/picture/${id}/${name}`;
-
-function Pictures({ id, name, names }) {
-    const [shown, setShown] = useState(null);
-
-    return h('div', { className: 'byp-pictures', role: 'group', 'aria-label': t('pictures') },
-        names.map((one, n) => h('button', { key: one, type: 'button', onClick: () => setShown(one), 'aria-label': t('pictureLarge', { number: n + 1 }) }, h('img', { src: picture(id, one), alt: '', loading: 'lazy', decoding: 'async' }))),
-        h(Dialog, { open: shown !== null, title: name, onClose: () => setShown(null) }, shown && h('img', { className: 'byp-large', src: picture(id, shown), alt: '' })));
-}
 
 const Row = ({ label, children }) => h('div', { className: 'byp-pair' }, h('dt', {}, label), h('dd', {}, children));
 const games = (names) => list(names.map((name) => gameNames[name] ?? (has(`game_${name}`) ? t(`game_${name}`) : name)));
+
+function Remove({ one, name, refresh }) {
+    const [asks, setAsks] = useState(false);
+
+    return h('div', { className: 'byp-presses' },
+        h('button', { type: 'button', className: 'byp-quiet', onClick: () => setAsks(true) }, t('remove')),
+        h(Dialog.Confirm, { open: asks, onClose: () => setAsks(false), title: t('removeName', { name }), confirm: t('remove'), onConfirmed: () => { setAsks(false); start([{ kind: 'remove', id: one.id, name }], refresh); } }, h(Said, {}, t('removeAsk'))));
+}
 
 export default function One({ id, part, extensions, themes, notes, shelf, refresh, studio }) {
     const [busy, run] = useAction(refresh);
@@ -28,7 +28,8 @@ export default function One({ id, part, extensions, themes, notes, shelf, refres
     const theme = themes.find((one) => one.id === id);
     const one = extensions.find((other) => other.id === id) ?? (theme && { ...theme, enabled: theme.active, error: null });
     const listed = shelf?.extensions.find((other) => other.id === id);
-    const back = h(Go, { className: 'byp-back' }, h(Icon, { name: 'chevron-left' }), t('all'));
+    const back = h(Go, { to: one ? {} : { tab: 'more' }, className: 'byp-back' }, h(Icon, { name: 'chevron-left' }), t(one ? 'all' : 'tab_more'));
+    if (!one && listed?.file) return h(Coming, { one: listed, back, refresh });
     if (!one) return h('div', { className: 'byp-stack' }, back, h('div', { className: 'byp-empty' }, h('p', {}, t('notHere')), h(Command, { text: `sudo byp install ${id}` })));
 
     const name = nameOf(one);
@@ -36,6 +37,7 @@ export default function One({ id, part, extensions, themes, notes, shelf, refres
     const pages = one.enabled ? settingsOf(one, notes) : [];
     const own = notes.pages?.[id];
     const form = one.enabled && !theme && notes.forms?.includes(id);
+    const before = notes.before?.[id];
     const newer = listed && isNewer(listed.version, one.version) ? listed : null;
     const info = more.data;
     const source = info?.links?.source ?? listed?.source;
@@ -58,7 +60,7 @@ export default function One({ id, part, extensions, themes, notes, shelf, refres
                 h(Box, { title: t('whatItIs') }, h('p', { className: 'byp-text' }, aboutOf(one)), info?.pictures.length > 0 && h(Pictures, { id, name, names: info.pictures })),
                 h(Box, { title: t('settings'), id: 'byp-settings' },
                     (!form || own) && h('p', { className: 'byp-text' }, !one.enabled && !theme ? t('settingsOff') : own ? t('settingsPage') : t('settingsNone')),
-                    pages.length > 0 && h('div', { className: 'byp-presses' }, pages.map((page) => h(Open, { key: page.path, path: page.path }, page.label ?? t('open')))),
+                    pages.length > 0 && h('div', { className: 'byp-presses' }, pages.map((page) => h(Open, { key: page.path, path: page.path }, pages.length > 1 && page.label ? page.label : name))),
                     form && h(Form, { key: id, id, name, focus: part === 'settings' })),
                 info && !theme && h(Box, { title: t('whereAndWho') }, h('dl', { className: 'byp-pairs' },
                     h(Row, { label: t('shownOn') }, info.server.length ? (Array.isArray(info.games) ? games(info.games) : t('everyServer')) : info.account.length ? t('ownPages') : t('adminOnly')),
@@ -69,12 +71,14 @@ export default function One({ id, part, extensions, themes, notes, shelf, refres
             h('div', { className: 'byp-stack' },
                 h(Box, { title: t('version') },
                     h('dl', { className: 'byp-pairs byp-pairs-thin' }, h(Row, { label: t('installed') }, h('bdi', {}, one.version)), listed && !isNewer(one.version, listed.version) && h(Row, { label: t('newest') }, h('bdi', {}, listed.version), listed.date && h('span', { className: 'byp-soft' }, day(listed.date)))),
-                    newer ? h(Command, { text: `sudo byp update ${id}` }) : listed?.version === one.version && h('p', { className: 'byp-soft' }, t('upToDate'))),
+                    newer ? h('div', { className: 'byp-presses' }, h(Act, { one: newer, refresh }, t('updateTo', { version: newer.version }))) : listed?.version === one.version && h('p', { className: 'byp-soft' }, t('upToDate')),
+                    before && h('div', { className: 'byp-back-to' }, h('p', { className: 'byp-soft' }, t(before.data ? 'beforeData' : 'beforeText', { version: before.version })), h('div', { className: 'byp-presses' }, h(Act, { one: { ...one, version: undefined }, kind: 'back', main: false, refresh }, t('backTo', { version: before.version }))))),
                 h(Box, { title: t('offOrAway') },
                     h('p', { className: 'byp-text' }, theme ? t('themeOff') : t('offKeeps')),
                     info?.needed.length > 0 && h('p', { className: 'byp-text' }, t('neededBy', { names: list(info.needed) })),
-                    theme?.active && h(Command, { text: 'sudo byp theme classic' }),
-                    h(Command, { text: `sudo byp remove ${id}`, about: t('removeText') })),
+                    theme?.active
+                        ? h('div', { className: 'byp-presses' }, h('button', { type: 'button', className: 'byp-quiet', disabled: busy !== null, onClick: () => run('classic', '/api/admin/themes/classic/activate', t('themeUsed', { name: 'Classic' })) }, t('classicUse')))
+                        : h(Remove, { one, name, refresh })),
                 info && h(Box, { title: t('data') }, h('dl', { className: 'byp-pairs byp-pairs-thin' },
                     h(Row, { label: t('folder') }, h('code', { dir: 'ltr' }, info.folder)),
                     h(Row, { label: t('storedSettings') }, String(info.settings)),

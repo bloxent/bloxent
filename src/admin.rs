@@ -18,8 +18,9 @@ macro_rules! files {
 const FILES: &[(&str, &str)] = files![
     "extension.json" "routes/admin.php" "src/ByteprintProvider.php" "src/NoteCommand.php" "src/Guard.php" "src/Bridge.php" "src/Home.php" "src/Shelf.php"
     "early.php" "src/Quick.php" "src/Kept.php" "src/Dates.php"
+    "src/PageData.php" "src/QuickFiles.php" "src/SettingWords.php" "src/Work.php" "src/Refused.php" "src/Before.php" "src/UpdateCommand.php" "src/LookCommand.php"
     "dist/client.js" "dist/client.css" "dist/page.js" "dist/places.js" "dist/words.js" "dist/known.js" "dist/ui.js"
-    "dist/home.js" "dist/trouble.js" "dist/one.js" "dist/form.js" "dist/more.js" "dist/rest.js"
+    "dist/home.js" "dist/trouble.js" "dist/one.js" "dist/form.js" "dist/more.js" "dist/work.js" "dist/offer.js" "dist/rest.js"
     "dist/words/en.js" "dist/words/ar.js" "dist/words/de.js" "dist/words/fr.js" "dist/words/es.js" "dist/words/ru.js" "dist/words/zh-Hans.js"
 ];
 
@@ -52,8 +53,25 @@ pub fn older(panel: &Panel) -> bool {
     panel.state().is_ok_and(|s| s.extensions.get(ID).is_some_and(|e| e.enabled && crate::directory::newer(env!("CARGO_PKG_VERSION"), &e.manifest.version)))
 }
 
+/// Writes the section into a folder as a file the panel takes. That way it gets onto a panel nobody has a terminal for.
+pub fn save(ui: &mut Ui, folder: &str) -> Result<Value, String> {
+    let package = package()?;
+    let name = format!("{ID}-{}.pteroext", package.manifest.version);
+    let place = std::path::Path::new(folder).join(&name);
+    std::fs::write(&place, &package.archive).map_err(|e| format!("{} cannot be written: {e}.", place.display()))?;
+    ui.step(Dot::Good, "Written", &place.display().to_string());
+    ui.line("Upload it in the panel: Admin, Extensions, Install. Tick Enable after install.");
+    Ok(json!({"file": name, "version": package.manifest.version, "sha256": crate::package::hex(&<sha2::Sha256 as sha2::Digest>::digest(&package.archive))}))
+}
+
 pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> Result<Value, String> {
     let package = package()?;
+    // The page brings its own updates. An older byp must not put its older page over them.
+    if let Some(here) = panel.state()?.extensions.get(ID).filter(|e| e.enabled && e.error.is_empty() && crate::directory::newer(&e.manifest.version, &package.manifest.version)) {
+        ui.line(&format!("Byteprint is in your panel already, as {}. That is newer than this byp, so it stays.", here.manifest.version));
+        ui.line(&format!("Bring byp up to it with: {}", ui.cmd("byp self-update")));
+        return Ok(json!({"id": ID, "version": here.manifest.version, "changed": false}));
+    }
     // The same line again after a cut finishes it: back to before, and once more from the start.
     if !options.only_tool && store.stopped_for_certain().iter().any(half_way) {
         ui.step(Dot::Care, "Again", "everything in one step was cut off here. What it had begun goes back first, then it starts anew");

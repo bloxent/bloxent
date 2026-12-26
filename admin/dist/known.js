@@ -1,10 +1,10 @@
 // What belongs together. An extension that is not named here stands under Tools.
 const groups = {
-    games: ['versions', 'market', 'worlds', 'players', 'config', 'motd', 'network', 'saves', 'terraria', 'arktools', 'rusttools', 'cfxtools', 'satisfactorytools', 'zomboidtools', 'eggs', 'library'],
-    files: ['files', 'trash', 'backups-plus', 'databases-plus', 'importer'],
+    games: ['versions', 'market', 'worlds', 'players', 'config', 'motd', 'network', 'saves', 'terraria', 'palworld', 'factorio', 'arktools', 'rusttools', 'cfxtools', 'satisfactorytools', 'zomboidtools', 'eggs', 'library', 'templates'],
+    files: ['files', 'trash', 'backups-plus', 'databases-plus', 'importer', 'apps'],
     people: ['staff', 'signin', 'signup', 'support', 'news', 'pages'],
     net: ['subdomains', 'proxy', 'node'],
-    shop: ['shop', 'zrzurbot', 'plans', 'splitter'],
+    shop: ['shop', 'zrzurbot', 'botstudio', 'plans', 'splitter'],
     look: ['roost', 'languages', 'seasons'],
     tools: [],
 };
@@ -19,6 +19,9 @@ export const sets = {
     rust: ['rusttools', 'players', 'config', 'saves'],
     ark: ['arktools', 'players', 'config', 'saves'],
     zomboid: ['zomboidtools', 'players', 'config', 'saves'],
+    terraria: ['terraria', 'players', 'saves'],
+    palworld: ['palworld', 'players', 'config', 'saves'],
+    factorio: ['factorio', 'players'],
     satisfactory: ['satisfactorytools', 'config', 'saves'],
     fivem: ['cfxtools', 'players', 'config'],
 };

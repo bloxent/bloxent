@@ -84,10 +84,11 @@ jobs:
             printf 'Install, update and undo extensions and themes for Pterodactyl v2 with one command, and build your own.\n'
             printf '\n![The page of Byteprint in the admin area](%s/raw/%s/art/page.webp)\n' "$at" "$GITHUB_REF_NAME"
             printf '\n## Install\n\nOn the Linux machine your panel is on, installed directly or in Docker:\n\n    curl -fsSL %s/releases/latest/download/install.sh | sh\n' "$at"
+            printf '\nWithout a terminal: download `byteprint-%s.pteroext` below, then in the panel Admin, Extensions, Install, with Enable after install. After that everything happens on the page Admin, Byteprint.\n' "${GITHUB_REF_NAME#v}"
             printf '\n## What is in %s\n\n' "${GITHUB_REF_NAME#v}"
             awk -v want="## ${GITHUB_REF_NAME#v}" '$0 == want || index($0, want " ") == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md | sed '/./,$!d' | awk '/^- / { n++ } n > 11 { exit } 1'
             printf '\n[Everything in this version](%s/blob/%s/CHANGELOG.md)\n' "$at" "$GITHUB_REF_NAME"
-            printf '\n## The files\n\n| File | For |\n|---|---|\n| `install.sh` | The install line. It chooses the right program and checks it |\n| `byp-linux-x86_64` | Linux on Intel and AMD |\n| `byp-linux-aarch64` | Linux on ARM |\n| `byp-windows-x86_64.exe` | Windows, for building extensions and for panels in Docker |\n| `SHA256SUMS` | The checksums of the programs |\n'
+            printf '\n## The files\n\n| File | For |\n|---|---|\n| `install.sh` | The install line. It chooses the right program and checks it |\n| `byp-linux-x86_64` | Linux on Intel and AMD |\n| `byp-linux-aarch64` | Linux on ARM |\n| `byp-windows-x86_64.exe` | Windows, for building extensions and for panels in Docker |\n| `SHA256SUMS` | The checksums of the programs |\n| `byteprint-%s.pteroext` | The page Byteprint for the upload of the panel |\n' "${GITHUB_REF_NAME#v}"
             printf '\nBefore this release was made, GitHub installed it on fresh Ubuntu 22.04, 24.04 (ARM) and 26.04 machines with a real panel, and took it out again.\n'
           } > "$RUNNER_TEMP/notes.md"
       - env: { GH_TOKEN: "${{ github.token }}" }

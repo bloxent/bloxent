@@ -1,6 +1,7 @@
 // What needs somebody, in plain words, each with what solves it.
 import { createElement as h } from 'react';
-import { Command, Dot, Face, useAction } from './ui.js';
+import { Command, Dot, Face, Lines, useAction } from './ui.js';
+import { Act, start, useWork } from './work.js';
 import { ago, list, nameOf, t } from './words.js';
 
 /** While loading, the panel leaves the extension out. Every other phase means: it runs, and something in it went wrong once. */
@@ -46,6 +47,25 @@ export function Trouble({ one, refresh, face = true }) {
         h('div', { className: 'byp-presses' }, h(Press, { main: true, ...wait, onClick: () => on(t('cleared')) }, t('seen'))));
 }
 
+/** The newer version, when the list has one; until then the page only says what is wrong. */
+function Newer({ id, updates, refresh }) {
+    const one = updates.find((other) => other.id === id);
+
+    return one ? h('div', { className: 'byp-presses' }, h(Act, { one, refresh }, t('updateTo', { version: one.version }))) : h('p', { className: 'byp-soft' }, t('noNewer'));
+}
+
+function Updates({ updates, refresh }) {
+    const { now } = useWork();
+
+    return h(Item, { tone: 'care', title: t('updates', { count: updates.length }), text: t('updatesText') },
+        h('ul', { className: 'byp-list byp-updates' }, updates.map((one) => h('li', { key: one.id, className: 'byp-row' },
+            h(Face, { id: one.id, icon: null, size: 32 }),
+            h('div', { className: 'byp-row-text' }, h('p', {}, h('strong', {}, nameOf(one)), h('bdi', { className: 'byp-soft' }, one.version)),
+                one.notes && h('details', { className: 'byp-details' }, h('summary', {}, t('news', { version: one.version })), h(Lines, { text: one.notes }))),
+            h(Act, { one, main: updates.length === 1, refresh }, t('update'))))),
+        updates.length > 1 && h('div', { className: 'byp-presses' }, h('button', { type: 'button', className: 'byp-main', disabled: now !== null, onClick: () => start(updates.map((one) => ({ ...one, kind: 'get', name: nameOf(one) })), refresh) }, t('updateAll'))));
+}
+
 /** Everything that needs somebody, the worst first. Nothing to say, nothing shown. */
 export function Needs({ extensions, themes, notes, updates, refresh }) {
     // One that is off does not run and needs nobody. "Seen" would even turn it on again, as the panel forgets a mistake only that way.
@@ -69,11 +89,11 @@ export function Needs({ extensions, themes, notes, updates, refresh }) {
         h('ul', { className: 'byp-need-list' },
             cut.length > 0 && h(Item, { tone: 'bad', title: t('cut'), text: list(cutNames) }, h(Command, { text: 'sudo byp undo --cut-off', about: t('cutText') })),
             theme && h(Item, { tone: 'bad', title: t('themeBad', { name: theme.name }), text: t('themeBadText'), note: theme.problem }, h(Command, { text: 'sudo byp theme classic' })),
-            stopped.map((one) => h(Item, { key: one.id, tone: 'bad', title: t('stopped', { name: list([...new Set([named(one.id), ...one.names.slice(1)])]) }), text: t('stoppedText', one), note: one.reason }, h(Command, { text: `sudo byp update ${one.id}` }))),
+            stopped.map((one) => h(Item, { key: one.id, tone: 'bad', title: t('stopped', { name: list([...new Set([named(one.id), ...one.names.slice(1)])]) }), text: t('stoppedText', one), note: one.reason }, h(Newer, { id: one.id, updates, refresh }))),
             wrong.map((one) => h(Trouble, { key: one.id, one, refresh })),
             changed && h(Item, { tone: 'care', title: t('panelNew'), text: t('panelNewText', notes) }, h(Command, { text: 'sudo byp doctor' })),
-            !changed && unfit.map((one) => h(Item, { key: one.id, tone: 'care', title: t('partsGone', { name: named(one.id) }), text: t('partsGoneText'), note: one.parts.join('\n') }, h(Command, { text: `sudo byp update ${one.id}` }))),
+            !changed && unfit.map((one) => h(Item, { key: one.id, tone: 'care', title: t('partsGone', { name: named(one.id) }), text: t('partsGoneText'), note: one.parts.join('\n') }, h(Newer, { id: one.id, updates, refresh }))),
             fixes.map((fix) => h(Item, { key: fix.command + fix.reason, tone: 'care', title: t('doctorFound'), text: h('span', { dir: 'ltr' }, fix.reason) }, h(Command, { text: fix.command }))),
-            updates.length > 0 && h(Item, { tone: 'care', title: t('updates', { count: updates.length }), text: list(updates.map((one) => `${nameOf(one)} ${one.version}`)) }, h(Command, { text: 'sudo byp update' })),
+            updates.length > 0 && h(Updates, { updates, refresh }),
         ));
 }

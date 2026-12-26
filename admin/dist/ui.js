@@ -1,7 +1,7 @@
 // The pieces the page is made of. This runs in the panel as it is: h('p', {}, 'text') is what <p>text</p> becomes.
 import { createContext, createElement as h, useContext, useState } from 'react';
 import { NamedIcon, PanelLink, http, httpErrorToHuman, toast } from '@pterodactyl/sdk';
-import { t } from './words.js';
+import { direction, language, t } from './words.js';
 
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
@@ -20,6 +20,10 @@ export function copy(text) {
 }
 
 export const Icon = ({ name, size = 18 }) => h(NamedIcon, { name, size, className: 'byp-icon', 'aria-hidden': true });
+
+/** Inside a dialog of the panel, which stands outside of this page and does not know its language. */
+const ways = (at) => at?.closest('[role="dialog"]')?.classList.toggle('byp-rtl', direction === 'rtl');
+export const Said = ({ children }) => h('div', { ref: ways, className: 'byp-dialog', dir: direction, lang: language }, children);
 
 export const Dot = ({ tone, label }) => h('span', { className: `byp-dot byp-dot-${tone}`, role: label ? 'img' : undefined, 'aria-label': label, title: label, 'aria-hidden': label ? undefined : true });
 

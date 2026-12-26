@@ -49,14 +49,28 @@ The install line adds a section of its own to the admin area: **Admin, Byteprint
   command that solves it. "Not set up yet" stands on what waits for a key or a first entry from you.
 - **The page of an extension**: press its name. What it is, its settings, for which games and people it is there, its version and what is
   new, and where its data lies.
-- **Get more**: what the list has and you do not, what fits your games first.
+- **Get more**: the newest versions, everything for one game with one press, and what else the list has. **Install** brings an extension,
+  switches it on and brings what it needs. A `.pteroext` file of your own goes in with **Choose a file**, or dropped anywhere on the page,
+  several at once too. You see what is in it before anything happens.
 - **Themes**, and the studio of the theme when it has one, as Roost does.
-- **History**: what `byp` changed.
+- **History**: what was changed on this page and with `byp`. **Updates at night** is a switch there, off until you turn it on.
 - **Build**: everything for people who make extensions and themes.
 
-Only administrators can open it. With several panels on one machine the commands on it name the panel. Adding, updating and undoing need
-`byp` on the machine itself; the section gives you the command. That way nobody who gets into the website can do
-these through Byteprint. Take it out: `byp remove byteprint`.
+**Updates** stand on the Overview: one by one, or **Update all**. The version before is kept, one for each extension. A new version that does not
+start goes back by itself, and the page says why. **Back to** on the page of an extension brings the version before when you want it. This
+takes back the files, not what the newer version did to its tables: for that there is `byp undo --with-database`, for changes made with `byp`.
+
+What comes from the list must have the checksum the list names, or it is not installed. The panel's own installer does the work, so its checks
+hold too. Only administrators can open the page. An administrator of the panel can install extensions without Byteprint as well, so protect these
+accounts, with two-factor authentication for example.
+
+`byp` on the machine is still the stronger tool: it copies the database before a change, brings a panel back that does not open at all, moves a 1.x
+panel, and knows what the page did. With several panels on one machine the commands on the page name the panel.
+
+**Without a terminal** the page comes onto a panel as a file: `byteprint-<version>.pteroext` from the release, uploaded under **Admin, Extensions**.
+`byp admin <folder>` writes the same file.
+
+Take it out: `byp remove byteprint`.
 
 ## Extensions from GitHub
 

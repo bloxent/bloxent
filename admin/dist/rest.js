@@ -4,6 +4,7 @@ import { Input, SLOT_NAMES, Switch, http, httpErrorToHuman, toast } from '@ptero
 import parts from './parts.js';
 import { Box, Command, Dot, Face, Go, Open, useAction } from './ui.js';
 import { copy } from './ui.js';
+import { Bring } from './work.js';
 import { aboutOf, ago, has, nameOf, t } from './words.js';
 
 export function Themes({ themes, preview, studio, refresh }) {
@@ -20,7 +21,7 @@ export function Themes({ themes, preview, studio, refresh }) {
                 h('div', { className: 'byp-row-text' }, h('p', {}, one.id === 'classic' ? h('strong', {}, one.name) : h(Go, { to: { extension: one.id }, className: 'byp-tile-name' }, nameOf(one)), h('bdi', { className: 'byp-soft' }, one.version), one.active && h(Dot, { tone: 'good', label: t('inUse') })),
                     h('p', { className: 'byp-soft' }, one.problem ?? (one.id === 'classic' ? t('classicText') : aboutOf(one)))),
                 one.active ? h('span', { className: 'byp-soft' }, t('inUse')) : h('button', { type: 'button', className: 'byp-quiet', disabled: busy !== null || !!one.problem, onClick: () => run(one.id, `/api/admin/themes/${one.id}/activate`, t('themeUsed', { name: one.name })) }, t('use')))))),
-        h(Box, { title: t('addTheme') }, h(Command, { text: 'sudo byp theme my-look.byp', about: t('addThemeText') }), h(Command, { text: 'sudo byp theme classic', about: t('classicBack') })),
+        h(Bring, { refresh }, (choose) => h(Box, { className: 'byp-drop' }, h('div', {}, h('h2', {}, t('addTheme')), h('p', { className: 'byp-soft' }, t('addThemeText'))), h('button', { type: 'button', className: 'byp-main', onClick: choose }, t('chooseFile')))),
         h(Box, { title: t('themeSettings') }, h('p', { className: 'byp-text' }, t('themeSettingsText')), h('div', { className: 'byp-presses' }, h(Open, { path: 'themes' }, t('open')))),
     );
 }
@@ -36,12 +37,38 @@ function Point({ point }) {
         h('time', { className: 'byp-soft', dateTime: new Date(point.time * 1000).toISOString() }, ago(point.time)));
 }
 
-export function History({ notes }) {
+const saw = { done: 'good', failed: 'bad' };
+
+function Did({ one }) {
+    const to = one.before && one.after && one.before !== one.after ? `${one.before} > ${one.after}` : one.after ?? one.before ?? '';
+
+    return h('li', { className: 'byp-row' }, h(Dot, { tone: saw[one.result] ?? 'off' }),
+        h('div', { className: 'byp-row-text' }, h('p', {}, h('strong', {}, one.id === 'byteprint' ? 'Byteprint' : nameOf({ id: one.id, name: one.id })), h('bdi', { className: 'byp-soft', dir: 'ltr' }, to)),
+            h('p', { className: 'byp-soft' }, h('span', {}, t(one.what === 'get' && one.before ? 'history_update' : `history_${one.what}`)), one.result === 'failed' && h('span', {}, t('result_failed')), one.who && h('bdi', {}, one.who))),
+        h('time', { className: 'byp-soft', dateTime: new Date(one.time * 1000).toISOString() }, ago(one.time)));
+}
+
+function Nightly({ on, refresh }) {
+    const [busy, setBusy] = useState(false);
+    const change = async (next) => {
+        setBusy(true);
+        await http.post('/api/admin/extensions/byteprint/nightly', { on: next }).catch((error) => toast.error(httpErrorToHuman(error)));
+        await refresh();
+        setBusy(false);
+    };
+
+    return h(Box, { title: t('nightly'), note: t('nightlyText') }, h(Switch, { checked: on, disabled: busy, onChange: change, label: t('nightlyOn') }));
+}
+
+export function History({ notes, refresh }) {
     const points = notes.state?.points ?? [];
+    const did = notes.did ?? [];
 
     return h('div', { className: 'byp-stack' },
-        h(Box, { title: t('changed'), note: t('changedText') }, points.length ? h('ul', { className: 'byp-list' }, points.map((point) => h(Point, { key: point.number, point }))) : h('p', { className: 'byp-text' }, t('nothingYet'))),
-        h(Box, { title: t('goBack') }, h(Command, { text: 'sudo byp undo', about: t('undoText') }), h(Command, { text: 'sudo byp off --all', about: t('emergency') })),
+        h(Nightly, { on: notes.nightly, refresh }),
+        h(Box, { title: t('changedHere'), note: t('changedText') }, did.length ? h('ul', { className: 'byp-list byp-long' }, did.map((one, n) => h(Did, { key: `${one.time}-${n}`, one }))) : h('p', { className: 'byp-text' }, t('nothingYet'))),
+        points.length > 0 && h(Box, { title: t('changed') }, h('ul', { className: 'byp-list' }, points.map((point) => h(Point, { key: point.number, point })))),
+        h(Box, { title: t('goBack'), note: t('goBackText') }, h(Command, { text: 'sudo byp undo', about: t('undoText') }), h(Command, { text: 'sudo byp off --all', about: t('emergency') })),
     );
 }
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+- **Everything from the panel.** The page Byteprint installs, updates and removes extensions itself. The terminal is needed once, to bring
+  Byteprint, and not even then: `byteprint-<version>.pteroext` of this release goes in with the panel's own upload
+- **Get more** shows the newest versions first, everything for one game with one press, and all others by purpose. What an extension needs
+  comes along
+- **Your own files.** Choose `.pteroext` files or drop them anywhere on the page. It says what is in them, what they replace and whether they are
+  the ones the list names, before anything happens
+- **Updates** one by one or all together, Byteprint itself too. A download must have the checksum of the list. The version before is kept, and
+  comes back by itself when the new one does not start
+- **Back to the version before** with one press, on the page of the extension
+- **Updates at night**, by themselves, when you switch it on under History. What did not start is not tried again by itself
+- History says what was changed on the page, when and by whom
+- `byp doctor` knows what the page installed, and no longer takes it for a change by hand. An older `byp` leaves a newer page alone
+- `byp admin <folder>` writes the page into a file for the upload
+
 ## 0.4.2
 
 - Fixed: `byp validate` said that a theme would break when its code uses something a plugin in its own `vite.config` makes. It now draws the
@@ -56,6 +72,9 @@
 - A refusal says what helps: when an extension was made for another panel or PHP, and when a list, a kit or an extension needs a newer `byp`
 - `byp undo` of an update works for an extension that others need. The panel refused it, and the way back stopped half way
 - The commands on the page name the panel when there are several on one machine
+- With many extensions every page of the panel answers faster: what it tells the browser about them is put together once instead of twice, and
+  their language files are listed without a search
+- The settings of an extension stand in the reader's language on its page, when the extension has the words
 
 ## 0.3.3
 

@@ -1231,6 +1231,22 @@ def admin():
     check("it knows its own arrival", noted("state")["points"][0]["command"] == "install byteprint", noted("state"))
     c, r = byp("admin", "--only-tool")
     check("a second time changes nothing", c == 0 and r["data"]["changed"] is False, r)
+    # The page updates itself too. A byp that is older by then leaves it alone.
+    own = r["data"]["version"]
+    box(f"sed -i 's/\"version\": *\"{own}\"/\"version\": \"99.0.0\"/' extensions/byteprint/extension.json")
+    c, r = byp("admin", "--only-tool")
+    check("a newer page stays", c == 0 and r["data"] == {"id": "byteprint", "version": "99.0.0", "changed": False}, r)
+    # The page writes down what it installs, so the doctor does not take it for a change by hand.
+    check("the doctor sees a change by hand", "byteprint" in json.dumps(byp("doctor")[1]["data"]["fixes"]))
+    look = "require 'vendor/autoload.php'; (require 'bootstrap/app.php')->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); Byteprint\\Admin\\Before::print('byteprint', '/app/extensions/byteprint');"
+    box(f'php -r "{look}"')
+    check("and knows what the page did itself", byp("doctor")[1]["data"]["fixes"] == [], box("cat var/byteprint-before/prints.json"))
+    box("rm -rf var/byteprint-before")
+    box(f"sed -i 's/\"version\": *\"99.0.0\"/\"version\": \"{own}\"/' extensions/byteprint/extension.json")
+    place = pathlib.Path(tempfile.mkdtemp())
+    c, r = byp("admin", place)
+    file = place / f"byteprint-{own}.pteroext"
+    check("the page as a file", c == 0 and r["data"]["sha256"] == hashlib.sha256(file.read_bytes()).hexdigest() and "src/Work.php" in zipfile.ZipFile(file).namelist(), r)
     byp("install", HERE.parent / "extensions/announcements")
     byp("off", "announcements")
     check("it sees every change", [p["command"] for p in noted("state")["points"][:2]] == ["off announcements", "install announcements"], noted("state"))

@@ -2138,7 +2138,9 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         }
         Err(why) => return Err(why),
     };
-    let changed: Vec<&String> = store.memory.prints.iter().filter(|(id, print)| files.get(*id).is_some_and(|f| content_hash(f) != **print)).map(|(id, _)| id).collect();
+    // What the page Byteprint installed is no change by hand either.
+    let by_page = panel.page_prints();
+    let changed: Vec<&String> = store.memory.prints.iter().filter(|(id, print)| files.get(*id).map(content_hash).is_some_and(|now| now != **print && by_page.get(*id) != Some(&now))).map(|(id, _)| id).collect();
     if changed.is_empty() {
         ui.step(Dot::Good, "Files", "nothing changed");
     } else {

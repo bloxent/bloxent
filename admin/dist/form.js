@@ -3,9 +3,11 @@ import { createElement as h, useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Input, Select, Spinner, Switch, TextArea, http, httpErrorToHuman, toast, useNavigationBlocker } from '@pterodactyl/sdk';
 import { Open } from './ui.js';
-import { t } from './words.js';
+import { language, t } from './words.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The panel names the settings in its own language. The reader's comes beside it, and without it the form stays as the panel gave it.
+const inWords = (field, said) => said ? { ...field, label: said.label ?? field.label, help: said.help ?? field.help, part: said.tab ?? field.tab ?? '', options: field.options?.map((one, n) => ({ ...one, label: said.options?.[n] ?? one.label })) } : { ...field, part: field.tab ?? '' };
 // A secret comes back covered; it is only sent when somebody writes a new one.
 const stored = (field) => field.field === 'password' ? '' : field.value;
 const sent = (field, value) => field.field === 'list' ? value.map((line) => line.trim()).filter(Boolean) : field.field === 'number' ? (value === '' ? '' : Number(value)) : value;
@@ -35,16 +37,17 @@ function Line({ field, value, onChange }) {
 export default function Form({ id, name, focus }) {
     const address = `/api/admin/extensions/${id}/settings`;
     const query = useQuery({ queryKey: ['byteprint', 'form', id], queryFn: () => http.get(address).then((answer) => answer.data.data) });
+    const words = useQuery({ queryKey: ['byteprint', 'words', id, language], queryFn: () => http.get(`/api/admin/extensions/byteprint/words/${id}`, { params: { language } }).then((answer) => answer.data.fields), retry: false });
     const [draft, setDraft] = useState({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
-    const fields = query.data?.schema ?? [];
+    const fields = (query.data?.schema ?? []).map((field) => inWords(field, words.data?.[field.input]));
     const changed = Object.keys(draft).length;
     useNavigationBlocker(changed > 0, { message: t('leave') });
     useEffect(() => {
         if (focus && query.data) document.getElementById('byp-settings')?.scrollIntoView({ block: 'start' });
     }, [focus, !!query.data]);
-    if (query.isPending) return h(Spinner, { centered: true });
+    if (query.isPending || words.isPending) return h(Spinner, { centered: true });
     if (query.error) return h('p', { className: 'byp-soft', role: 'alert' }, httpErrorToHuman(query.error));
 
     const put = (field) => (value) => setDraft(({ [field.input]: _, ...others }) => same(value, stored(field)) ? others : { ...others, [field.input]: value });
@@ -68,13 +71,13 @@ export default function Form({ id, name, focus }) {
         }
         setSaving(false);
     };
-    const parts = [...new Set(fields.map((field) => field.tab ?? ''))];
+    const parts = [...new Set(fields.map((field) => field.part))];
     const fold = fields.length > 8 && parts.length > 1 && !parts.includes('');
 
     return h('form', { className: 'byp-form', onSubmit: save },
         // A long form shows its first part; the others open with one press.
         parts.map((part, n) => h(fold ? 'details' : 'div', { key: part, className: 'byp-form-part', open: fold ? n === 0 : undefined, role: fold ? undefined : 'group', 'aria-label': fold ? undefined : part || name }, part && h(fold ? 'summary' : 'h3', { dir: 'auto' }, part),
-            fields.filter((field) => (field.tab ?? '') === part).map((field) => h(Line, { key: field.input, field, value: field.input in draft ? draft[field.input] : stored(field), onChange: put(field) })))),
+            fields.filter((field) => field.part === part).map((field) => h(Line, { key: field.input, field, value: field.input in draft ? draft[field.input] : stored(field), onChange: put(field) })))),
         error && h('p', { className: 'byp-wrong', role: 'alert' }, error),
         h('div', { className: 'byp-presses' }, h('button', { type: 'submit', className: 'byp-main', disabled: !changed || saving }, t('save')),
             changed > 0 && h('button', { type: 'button', className: 'byp-quiet', disabled: saving, onClick: () => { setDraft({}); setError(null); } }, t('discard'))));
