@@ -135,12 +135,13 @@ Pterodactyl is a trademark of its owners; this project is not part of it.
 
 ## Licence
 
-[PolyForm Perimeter 1.0.0](LICENSE). Copyright (c) 2026 [Zrzur](https://zrzur.com). In plain words (the licence itself is what counts):
+[PolyForm Perimeter 1.0.0 with one condition of our own](LICENSE). Copyright (c) 2026 [Zrzur](https://zrzur.com). In plain words (the licence itself is what counts):
 
 - You may use it for free, also on a panel you earn money with.
 - You may read the code, change it for yourself, and send changes back.
 - You may not sell it, sell a changed version, or offer something in its place, not even for free.
 - The notice with our name stays in every copy.
+- The line "Byteprint by Zrzur" at the bottom of the pages stays visible. Everything here is free, and that line is how people find who makes it.
 - Parts that came from others keep their own licence. They are named in the file.
 
 The source is open to read; it is not "open source" in the sense of the Open Source Initiative, because of the third point.

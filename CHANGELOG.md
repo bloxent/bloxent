@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- At the bottom of every page of the panel stands "Byteprint by Zrzur", once, with every look
+- The licence says that this line stays visible. Everything else in it is as it was, and versions up to 0.6.0 keep the licence they came with
+
 ## 0.6.0
 
 **For everybody**
