@@ -47,7 +47,7 @@ echo "Panel $branch $(git -C "$to/panel" rev-parse --short HEAD), Wings $(git -C
 python3 - "$to/ext" <<'P'
 import io, json, os, sys, urllib.request, zipfile
 def get(url): return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'byteprint-bench'}), timeout=60).read()
-address = 'https://raw.githubusercontent.com/byteprinthq/list/main/list.json'
+address = 'https://raw.githubusercontent.com/bloxent/list/main/extensions.json'
 for one in json.loads(get(address))['extensions']:
     folder = os.path.join(sys.argv[1], one['id'])
     zipfile.ZipFile(io.BytesIO(get(urllib.request.urljoin(address, one['file'])))).extractall(folder)

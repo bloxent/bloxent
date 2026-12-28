@@ -2,23 +2,23 @@
 
 A theme can change the colours, or rebuild the whole panel: the menu, every page, the cards, the console
 and the sign-in page. The panel's own files are never changed, so updates do not break it, and
-`byp theme classic` always brings the panel's own look back.
+`blx theme classic` always brings the panel's own look back.
 
 ## Only colours, fonts and a logo
 
-    byp create my-look --template theme
+    blx create my-look --template theme
     cd my-look
-    byp dev --lab
+    blx dev --lab
 
 Everything is in `dist/theme.css`. No Node, no build.
 
 ## The whole panel
 
-    byp create my-panel --template layout
+    blx create my-panel --template layout
     cd my-panel
-    byp dev --lab
+    blx dev --lab
 
-You need Node 22.12 or newer, or Docker; `byp` finds out which one is there. You start with a panel that
+You need Node 22.12 or newer, or Docker; `blx` finds out which one is there. You start with a panel that
 is already rebuilt: a menu at the side, servers as cards, a new console page and a new sign-in page.
 Every save is built and installed again.
 
@@ -31,13 +31,13 @@ Every save is built and installed again.
 | `src/views/SignInLayout.tsx` | The sign-in page |
 | `src/parts.ts` | Which parts your theme draws |
 
-`byp lab` starts a practice panel on your machine (Docker). `--lab` uses it.
+`blx lab` starts a practice panel on your machine (Docker). `--lab` uses it.
 
 ### Find a part and make it yours
 
-    byp parts               all 78 parts: 5 frames, 22 pages, 51 pieces
-    byp parts console       only those with "console" in their name
-    byp take page.server.backups
+    blx parts               all 78 parts: 5 frames, 22 pages, 51 pieces
+    blx parts console       only those with "console" in their name
+    blx take page.server.backups
 
 `take` copies the panel's own source of that part into a folder under `src/views`, says where, and puts it to use. It looks the same
 until you change it. `src/parts.ts` lists what your theme draws itself; delete a line and the panel draws
@@ -73,8 +73,8 @@ draws the form under Admin, Themes. A setting writes a colour or size (`token`) 
 
 ### Before you share it
 
-    byp validate
-    byp package
+    blx validate
+    blx package
 
 `validate` looks for mistakes in the code, draws every part of yours with the panel's own test data, and names
 lost places, parts where they cannot work, and text that is hard to read. `package` does the same and
@@ -168,7 +168,7 @@ Write them under `.dark` and `.light` in `src/theme.css` or `dist/theme.css`. In
 
 ## Extensions follow the theme
 
-Extensions that use the panel's parts and colours change with the theme by themselves. `byp validate`
+Extensions that use the panel's parts and colours change with the theme by themselves. `blx validate`
 tells an extension's author about colours no theme can change.
 
 The makers' full reference is `node_modules/@pterodactyl/sdk/THEMES.md` in your project.

@@ -22,9 +22,9 @@ return static function (): void {
 
     $panel = Container::getInstance();
     if (method_exists($panel, 'terminating')) {
-        // Switched off: the provider was not started. Then the line goes too, and comes back when Byteprint is switched on again.
+        // Switched off: the provider was not started. Then the line goes too, and comes back when Bloxent is switched on again.
         $panel->terminating(static function () use ($panel): void {
-            // The way back to a Byteprint from before this has no such file, and an error here would look as if that way had failed.
+            // The way back to a Bloxent from before this has no such file, and an error here would look as if that way had failed.
             if ($panel->isBooted() && ! class_exists(Byteprint\Admin\ByteprintProvider::class, false) && is_file(__DIR__.'/src/Quick.php')) {
                 try {
                     require_once __DIR__.'/src/Quick.php';

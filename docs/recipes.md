@@ -1,12 +1,12 @@
 # What install.sh used to do
 
 `install.sh`, `update.sh` and `remove.sh` do not run on v2. This page shows how to do the same jobs. Every example is
-installed on a real panel before a new version of Byteprint comes out.
+installed on a real panel before a new version of Bloxent comes out.
 
 The examples are one extension. Start it like this, then add the files you need:
 
 ```sh
-byp init my-recipes --template barebones
+blx init my-recipes --template barebones
 ```
 
 | Your script did | Do this |
@@ -72,7 +72,7 @@ return new class extends Migration {
 };
 ```
 
-Begin table names with the name of your extension. `$byteprint` and `{fs}` are not there yet in a migration.
+Begin table names with the name of your extension. `$bloxent` and `{fs}` are not there yet in a migration.
 
 ## Files that are there from the start
 
@@ -183,7 +183,7 @@ The panel deletes the values and rights of an extension when it is removed. Tabl
 
 use Illuminate\Support\Facades\Storage;
 
-$byteprint->dropTables();
+$bloxent->dropTables();
 
 Storage::disk('{fs}')->deleteDirectory('/');
 Storage::disk('{fs/private}')->deleteDirectory('/');
@@ -193,8 +193,8 @@ Storage::disk('{fs/private}')->deleteDirectory('/');
 Do not delete tables in any other way. After `Schema::drop` a new install would be without them, and Laravel's own ways to
 reset migrations can take the tables of the whole panel along.
 
-- It runs with `byp remove` and when an administrator removes the extension in the panel, not with an update and not with `byp undo`.
+- It runs with `blx remove` and when an administrator removes the extension in the panel, not with an update and not with `blx undo`.
 - It does not run when the extension is turned off, because then the panel loads nothing of it.
 - If it fails, the extension is removed all the same, and the reason is in the panel's log.
-- `byp undo` after `byp remove` brings the extension back, with new tables and first data. What people had saved is only in the
-  copy of the database: `byp undo --with-database` takes the whole panel back to it. Files on the disks do not come back.
+- `blx undo` after `blx remove` brings the extension back, with new tables and first data. What people had saved is only in the
+  copy of the database: `blx undo --with-database` takes the whole panel back to it. Files on the disks do not come back.

@@ -1,4 +1,4 @@
-# A tag such as v0.3.0 builds byp for Linux and Windows, tries it on fresh machines and prepares the release everything is downloaded from.
+# A tag such as v0.3.0 builds blx for Linux and Windows, tries it on fresh machines and prepares the release everything is downloaded from.
 # Started by hand it does the same without a release, also on a tag. Do that before the tag: a tag that is public stays where it is.
 name: Release
 on:
@@ -11,9 +11,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { runs-on: ubuntu-latest, target: x86_64-unknown-linux-musl, file: byp-linux-x86_64 }
-          - { runs-on: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, file: byp-linux-aarch64 }
-          - { runs-on: windows-latest, target: x86_64-pc-windows-msvc, file: byp-windows-x86_64.exe }
+          - { runs-on: ubuntu-latest, target: x86_64-unknown-linux-musl, file: blx-linux-x86_64 }
+          - { runs-on: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, file: blx-linux-aarch64 }
+          - { runs-on: windows-latest, target: x86_64-pc-windows-msvc, file: blx-windows-x86_64.exe }
     runs-on: ${{ matrix.runs-on }}
     steps:
       - uses: actions/checkout@v7
@@ -26,7 +26,7 @@ jobs:
       - run: cargo test --release --locked --target ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
       - shell: bash
-        run: mkdir out && cp target/${{ matrix.target }}/release/byp${{ runner.os == 'Windows' && '.exe' || '' }} out/${{ matrix.file }}
+        run: mkdir out && cp target/${{ matrix.target }}/release/blx${{ runner.os == 'Windows' && '.exe' || '' }} out/${{ matrix.file }}
       - uses: actions/upload-artifact@v7
         with: { name: "${{ matrix.file }}", path: out/ }
   pack:
@@ -40,10 +40,12 @@ jobs:
         with: { path: release, merge-multiple: true }
       - name: The list, the install line and the checksums
         run: |
-          chmod +x release/byp-linux-x86_64
-          python3 make-release.py "$PWD/release/byp-linux-x86_64"
+          chmod +x release/blx-linux-x86_64
+          # The same programs under their old name, and byp in the first line below: byp up to 0.6 asks for exactly that.
+          for file in release/blx-*; do cp "$file" "release/byp-${file#release/blx-}"; done
+          python3 make-release.py "$PWD/release/blx-linux-x86_64"
           grep -q "^    base=.*https://github.com/$GITHUB_REPOSITORY/releases/latest/download}" release/install.sh
-          cd release && { echo "# byp $(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -n 1)"; sha256sum byp-*; } > SHA256SUMS && cat SHA256SUMS
+          cd release && { echo "# byp $(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -n 1)"; sha256sum blx-* byp-*; } > SHA256SUMS && cat SHA256SUMS
       # Does nothing until docs/releasing.md was followed once. With a public key in the source, a release without its signature is stopped.
       - name: Sign the checksums
         env: { SIGNING_KEY: "${{ secrets.BYP_SIGNING_KEY }}" }
@@ -56,7 +58,7 @@ jobs:
           openssl dgst -sha256 -verify release-key.pub -signature release/SHA256SUMS.sig release/SHA256SUMS
       - uses: actions/upload-artifact@v7
         with: { name: everything, path: release/ }
-  # The install line on machines that never saw byp, with a real panel: what an owner does, from the first line to taking it out.
+  # The install line on machines that never saw blx, with a real panel: what an owner does, from the first line to taking it out.
   try:
     needs: pack
     strategy:
@@ -83,14 +85,14 @@ jobs:
           at="https://github.com/$GITHUB_REPOSITORY"
           {
             printf 'Install, update and undo extensions and themes for Pterodactyl v2 with one command, and build your own.\n'
-            printf '\n![The page of Byteprint in the admin area](%s/raw/%s/art/page.webp)\n' "$at" "$GITHUB_REF_NAME"
+            printf '\n![The page of Bloxent in the admin area](%s/raw/%s/art/page.webp)\n' "$at" "$GITHUB_REF_NAME"
             printf '\n## Install\n\nOn the Linux machine your panel is on, installed directly or in Docker:\n\n    curl -fsSL %s/releases/latest/download/install.sh | sh\n' "$at"
-            printf '\nWithout a terminal: download `byteprint-%s.pteroext` below, then in the panel Admin, Extensions, Install, with Enable after install. After that everything happens on the page Admin, Byteprint.\n' "${GITHUB_REF_NAME#v}"
+            printf '\nWithout a terminal: download `bloxent-%s.pteroext` below, then in the panel Admin, Extensions, Install, with Enable after install. After that everything happens on the page Admin, Bloxent.\n' "${GITHUB_REF_NAME#v}"
             printf '\n## What is in %s\n\n' "${GITHUB_REF_NAME#v}"
             awk -v want="## ${GITHUB_REF_NAME#v}" '$0 == want || index($0, want " ") == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md | sed '/./,$!d' | awk '/^- / { n++ } n > 11 { exit } 1'
             printf '\n[Everything in this version](%s/blob/%s/CHANGELOG.md)\n' "$at" "$GITHUB_REF_NAME"
-            printf '\n## The files\n\n| File | For |\n|---|---|\n| `install.sh` | The install line. It chooses the right program and checks it |\n| `byp-linux-x86_64` | Linux on Intel and AMD |\n| `byp-linux-aarch64` | Linux on ARM |\n| `byp-windows-x86_64.exe` | Windows, for building extensions and for panels in Docker |\n| `SHA256SUMS` | The checksums of the programs |\n| `byteprint-%s.pteroext` | The page Byteprint for the upload of the panel |\n' "${GITHUB_REF_NAME#v}"
+            printf '\n## The files\n\n| File | For |\n|---|---|\n| `install.sh` | The install line. It chooses the right program and checks it |\n| `blx-linux-x86_64` | Linux on Intel and AMD |\n| `blx-linux-aarch64` | Linux on ARM |\n| `blx-windows-x86_64.exe` | Windows, for building extensions and for panels in Docker |\n| `SHA256SUMS` | The checksums of the programs |\n| `byp-*` | The same programs under their old name, for `byp self-update` up to 0.6 |\n| `bloxent-%s.pteroext` | The page Bloxent for the upload of the panel |\n' "${GITHUB_REF_NAME#v}"
             printf '\nBefore this release was made, GitHub installed it on fresh Ubuntu 22.04, 24.04 (ARM) and 26.04 machines with a real panel, and took it out again.\n'
           } > "$RUNNER_TEMP/notes.md"
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" release/* --draft --title "Byteprint ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+        run: gh release create "$GITHUB_REF_NAME" release/* --draft --title "Bloxent ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

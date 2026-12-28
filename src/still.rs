@@ -1,4 +1,4 @@
-//! byp is never silent for long. When nothing has moved for a minute, no step and no byte, it says what it waits for and how long already.
+//! blx is never silent for long. When nothing has moved for a minute, no step and no byte, it says what it waits for and how long already.
 use std::io::{IsTerminal, Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, Once, OnceLock};
@@ -11,9 +11,9 @@ const AGAIN: u64 = 180;
 const MOST: u64 = 600;
 
 struct Now {
-    /// What byp does. Nothing while it waits for the person at the keyboard.
+    /// What blx does. Nothing while it waits for the person at the keyboard.
     doing: Option<String>,
-    /// How to go on after a crash, while byp keeps the panel closed.
+    /// How to go on after a crash, while blx keeps the panel closed.
     closed: Option<&'static str>,
 }
 
@@ -24,7 +24,7 @@ static ASKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 /// Seconds, or what a trial sets in their place.
 fn span(seconds: u64) -> Duration {
     #[cfg(feature = "stops")]
-    if let Some(minute) = std::env::var("BYP_MINUTE").ok().and_then(|m| m.parse::<u64>().ok()) {
+    if let Some(minute) = crate::names::var("MINUTE").ok().and_then(|m| m.parse::<u64>().ok()) {
         return Duration::from_secs(seconds * minute / 60);
     }
     Duration::from_secs(seconds)
@@ -134,7 +134,7 @@ mod tests {
     #[test]
     fn says_what_it_waits_for_and_what_to_do() {
         assert_eq!(words("Copying the database", Duration::from_secs(61), None), "Still waiting. Copying the database: nothing has moved for a minute.");
-        let closed = words("Moving the database", Duration::from_secs(245), Some("byp move back"));
-        assert_eq!(closed, "Still waiting. Moving the database: nothing has moved for 4 minutes. The panel is closed meanwhile. Do not close this window. After a crash: byp move back");
+        let closed = words("Moving the database", Duration::from_secs(245), Some("blx move back"));
+        assert_eq!(closed, "Still waiting. Moving the database: nothing has moved for 4 minutes. The panel is closed meanwhile. Do not close this window. After a crash: blx move back");
     }
 }

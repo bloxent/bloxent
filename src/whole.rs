@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub const LIST: &str = "https://raw.githubusercontent.com/byteprinthq/list/main/list.json";
+pub const LIST: &str = "https://raw.githubusercontent.com/bloxent/list/main/extensions.json";
 /// The name of the kit that is simply all of the list.
 pub const ALL: &str = "everything";
 /// Downloads at the same time. More gain nothing and look like an attack to a small host.
@@ -26,7 +26,7 @@ const ROOM: u64 = 300;
 
 pub type Left = Vec<(String, String)>;
 
-/// Installs the extensions of the list, or of one kit, on a panel. With `section` Byteprint's own page comes first.
+/// Installs the extensions of the list, or of one kit, on a panel. With `section` Bloxent's own page comes first.
 pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, section: bool, options: &Options) -> Done {
     let kit = options.kit.as_deref().unwrap_or(ALL);
     ui.busy("Asking for the extension list");
@@ -35,7 +35,7 @@ pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, section: bool, options
         Err(why) if section => {
             let done = ops::install_package(panel, store, ui, admin::package()?, ops::Source::Own, options)?;
             ui.step(Dot::Care, "Missing", &format!("the extensions and the theme Roost, because {why}"));
-            ui.line(&format!("Get them when the list can be reached: {}", ui.cmd(&format!("byp kit {kit}"))));
+            ui.line(&format!("Get them when the list can be reached: {}", ui.cmd(&format!("blx kit {kit}"))));
             return Ok(json!({"section": done, "installed": [], "missing": why}));
         }
         Err(why) => return Err(why),
@@ -51,7 +51,7 @@ pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, section: bool, options
     }
 
     let mut packages = fetch(ui, &list, &entries, &mut left);
-    // What a kit does not name but its extensions need comes along, as with byp install. Each round can bring new needs.
+    // What a kit does not name but its extensions need comes along, as with blx install. Each round can bring new needs.
     loop {
         let have = |id: &str| look.state.extensions.contains_key(id) || packages.iter().any(|p| p.manifest.id == id) || left.iter().any(|(l, _)| l == id);
         let needed: BTreeSet<String> = packages.iter().flat_map(|p| p.manifest.requires.extensions.keys()).filter(|id| !have(id)).cloned().collect();
@@ -88,11 +88,11 @@ pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, section: bool, options
     let memory = MEMORY + 4 * packages.len() as u64;
     let room = panel.room();
     ui.line("");
-    ui.line(&format!("{} {}{}{}.", ui.bold("What comes:"), if section { "the page Byteprint, " } else { "" }, count(others, "extension"), if theme.is_some() { " and the theme Roost, which everybody then sees" } else { "" }));
+    ui.line(&format!("{} {}{}{}.", ui.bold("What comes:"), if section { "the page Bloxent, " } else { "" }, count(others, "extension"), if theme.is_some() { " and the theme Roost, which everybody then sees" } else { "" }));
     ui.line(&format!("{} {need} MB of disk{}, and {memory} MB of free memory{} while it works.", ui.bold("What it takes:"), said(room.disk), said(room.memory)));
-    ui.line(&format!("{} {} takes all of it back.", ui.bold("The way back:"), ui.cmd("byp undo")));
+    ui.line(&format!("{} {} takes all of it back.", ui.bold("The way back:"), ui.cmd("blx undo")));
     if let Some(why) = &look_kept {
-        ui.line(&ui.soft(&format!("{why} Roost later: byp theme roost")));
+        ui.line(&ui.soft(&format!("{why} Roost later: blx theme roost")));
     }
     enough(room.disk, need, "disk space")?;
     enough(room.memory, memory, "free memory")?;
@@ -101,7 +101,7 @@ pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, section: bool, options
         return Ok(json!({"would_install": packages.iter().map(|p| &p.manifest.id).collect::<Vec<_>>(), "left_out": left, "disk": need, "memory": memory}));
     }
     if ui.can_ask() && !options.yes && !ui.ask("Install all of it?") {
-        return Err("Nothing was changed. Only the tool: byp admin --only-tool".into());
+        return Err("Nothing was changed. Only the tool: blx admin --only-tool".into());
     }
 
     let known: BTreeSet<String> = list.newest().iter().map(|e| e.id.clone()).collect();
@@ -112,11 +112,11 @@ pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, section: bool, options
     }
     ui.line("");
     ui.line(&ui.bold(&format!("{} running.", if done.len() == 1 { "One extension is".into() } else { format!("{} extensions are", done.len()) })));
-    ui.line("Open your panel: Admin, Byteprint. Everything is there, with its settings.");
+    ui.line("Open your panel: Admin, Bloxent. Everything is there, with its settings.");
     for (id, why) in &left {
         ui.line(&format!("{} {id}: {why}", ui.soft("Not installed:")));
     }
-    ui.line(&format!("Changed your mind? {}{}", ui.cmd("byp undo"), if theme.is_some() { format!(". Only the look from before: {}", ui.cmd("byp theme classic")) } else { String::new() }));
+    ui.line(&format!("Changed your mind? {}{}", ui.cmd("blx undo"), if theme.is_some() { format!(". Only the look from before: {}", ui.cmd("blx theme classic")) } else { String::new() }));
     Ok(json!({"installed": done, "left_out": left, "changed": true}))
 }
 
@@ -126,7 +126,7 @@ fn said(mb: Option<u64>) -> String {
 
 fn enough(have: Option<u64>, need: u64, what: &str) -> Result<(), String> {
     match have {
-        Some(have) if have < need => Err(format!("There is too little {what}: {have} MB, and this takes {need}. Nothing was changed. Fewer extensions: byp admin --kit starter, or byp admin --only-tool")),
+        Some(have) if have < need => Err(format!("There is too little {what}: {have} MB, and this takes {need}. Nothing was changed. Fewer extensions: blx admin --kit starter, or blx admin --only-tool")),
         _ => Ok(()),
     }
 }
@@ -136,7 +136,7 @@ fn chosen(panel: &Panel, list: &Directory, state: &State, kit: &str, theme: bool
     let ids: Vec<String> = if kit == ALL {
         list.newest().into_iter().filter(|e| !e.is_theme()).map(|e| e.id.clone()).collect()
     } else {
-        list.kits.iter().find(|k| k.id == kit).ok_or_else(|| format!("There is no kit called {}. See byp kit.", crate::package::plain(kit)))?.extensions.clone()
+        list.kits.iter().find(|k| k.id == kit).ok_or_else(|| format!("There is no kit called {}. See blx kit.", crate::package::plain(kit)))?.extensions.clone()
     };
     fitting(panel, list, state, ids.iter().map(String::as_str).chain(theme.then_some(admin::ROOST)), left)
 }
@@ -145,7 +145,7 @@ fn chosen(panel: &Panel, list: &Directory, state: &State, kit: &str, theme: bool
 fn fitting<'a>(panel: &Panel, list: &Directory, state: &State, ids: impl Iterator<Item = &'a str>, left: &mut Left) -> Result<Vec<Entry>, String> {
     let wanted: Vec<&Entry> = ids.filter(|id| !state.extensions.contains_key(*id)).filter_map(|id| {
         if state.invalid.contains_key(id) {
-            left.push((id.into(), format!("something the panel cannot read lies there under its name. Take it out, with a copy: byp remove {id}")));
+            left.push((id.into(), format!("something the panel cannot read lies there under its name. Take it out, with a copy: blx remove {id}")));
             return None;
         }
         list.need(id).map_err(|why| left.push((id.into(), why))).ok()
@@ -218,7 +218,7 @@ fn put(panel: &Panel, store: &mut Store, ui: &mut Ui, look: Look, packages: &[Pa
     let lying = panel.lying(&ids).map_err(|why| store.failed(&mut point, why))?;
     let (careful, packages): (Vec<&Package>, Vec<&Package>) = packages.iter().partition(|p| lying.contains(&p.manifest.id));
     for p in &careful {
-        left.push((p.manifest.id.clone(), format!("something lies there under its name already. By itself, with a copy: byp install {}", p.manifest.id)));
+        left.push((p.manifest.id.clone(), format!("something lies there under its name already. By itself, with a copy: blx install {}", p.manifest.id)));
     }
     point.changes = packages.iter().map(|p| Change { id: p.manifest.id.clone(), before: None, after: Some(p.manifest.version.clone()), files: false, done: false }).collect();
     store.write_point(&point)?;
@@ -228,7 +228,7 @@ fn put(panel: &Panel, store: &mut Store, ui: &mut Ui, look: Look, packages: &[Pa
     let mut bad: BTreeMap<String, String> = BTreeMap::new();
     for (n, some) in packages.chunks(AT_A_TIME).enumerate() {
         ui.busy(&format!("Installing, {} of {}", n * AT_A_TIME, packages.len()));
-        let commands: Vec<Vec<String>> = some.iter().map(|p| ["p:extension:install", &format!("{folder}/{}.byp", p.manifest.id), "--replace", "--enable"].map(String::from).to_vec()).collect();
+        let commands: Vec<Vec<String>> = some.iter().map(|p| ["p:extension:install", &format!("{folder}/{}.blx", p.manifest.id), "--replace", "--enable"].map(String::from).to_vec()).collect();
         for (p, said) in some.iter().zip(panel.many(&commands)) {
             if let Err(why) = said {
                 bad.insert(p.manifest.id.clone(), why);
@@ -329,7 +329,7 @@ pub fn remove_many(panel: &Panel, ids: &[&str], state: &State) {
     }
 }
 
-/// For `byp update`: what is new in the list since this panel took everything. Empty for every other panel.
+/// For `blx update`: what is new in the list since this panel took everything. Empty for every other panel.
 pub fn fresh(panel: &Panel, store: &Store, list: &Directory, state: &State) -> Vec<Entry> {
     let Some(known) = &store.memory.everything else { return Vec::new() };
     let new: Vec<&Entry> = list.newest().into_iter().filter(|e| !e.is_theme() && !known.contains(&e.id) && !state.extensions.contains_key(&e.id) && !state.invalid.contains_key(&e.id)).collect();

@@ -14,7 +14,7 @@ use Throwable;
 
 /**
  * Work that takes a while, told to everybody the same way. docs/shared.md has the three events behind it, for extensions without conf.yml.
- * All of it works on a panel without Byteprint: then nobody listens, and the extensions still ask each other.
+ * All of it works on a panel without Bloxent: then nobody listens, and the extensions still ask each other.
  */
 final class Jobs
 {
@@ -86,7 +86,7 @@ final class Jobs
                 }
             }
         }
-        // What an extension says about itself counts more than what Byteprint knows about it.
+        // What an extension says about itself counts more than what Bloxent knows about it.
         $own = array_column(array_filter($all, fn (array $one): bool => ($one['from'] ?? null) !== 'byteprint'), 'extension');
 
         return array_values(array_filter($all, fn (array $one): bool => ($one['from'] ?? null) !== 'byteprint' || ! in_array($one['extension'], $own, true)));

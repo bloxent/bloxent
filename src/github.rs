@@ -1,4 +1,4 @@
-//! Extensions straight from their project on GitHub: the .byp file of a release.
+//! Extensions straight from their project on GitHub: the .blx file of a release.
 
 use crate::directory::{Directory, is_here, newer, read};
 use crate::package::{plain, valid_id};
@@ -70,11 +70,11 @@ fn news(page: &str) -> String {
     part.join("\n").trim().to_string()
 }
 
-const UNCLEAR: &str = "GitHub gave an answer byp does not understand. Download the .byp file and install that.";
+const UNCLEAR: &str = "GitHub gave an answer blx does not understand. Download the .blx file and install that.";
 
 /// Where to ask. Tests put a pretended GitHub on this machine, nothing else is accepted for it.
 fn base() -> (String, bool) {
-    std::env::var("BYP_GITHUB").ok().filter(|base| is_here(base)).map_or(("https://api.github.com".into(), false), |base| (base, true))
+    crate::names::var("GITHUB").ok().filter(|base| is_here(base)).map_or(("https://api.github.com".into(), false), |base| (base, true))
 }
 
 fn ask(address: &str, missing: &str) -> Result<Vec<u8>, String> {
@@ -82,7 +82,7 @@ fn ask(address: &str, missing: &str) -> Result<Vec<u8>, String> {
         if why.contains("404") {
             missing.into()
         } else if why.contains("403") || why.contains("429") {
-            "GitHub was asked too often from this address. What is in the list installs by its name without that question, such as byp install saves. Or try again in an hour.".into()
+            "GitHub was asked too often from this address. What is in the list installs by its name without that question, such as blx install saves. Or try again in an hour.".into()
         } else {
             why
         }
@@ -111,7 +111,7 @@ pub fn is(what: &str) -> bool {
 impl Place {
     /// One file of one release of that project. GitHub does not tell big letters from small ones in a name.
     pub fn is_file_of(&self, project: &str) -> bool {
-        self.tag.is_some() && self.file.is_some() && self.project.eq_ignore_ascii_case(project)
+        self.tag.is_some() && self.file.is_some() && self.project.eq_ignore_ascii_case(&crate::names::project(project))
     }
 
     pub fn new(link: &str) -> Result<Self, String> {
@@ -132,9 +132,9 @@ impl Place {
             ["releases", "tag", tag @ ..] if !tag.is_empty() => (Some(tag.join("/")), None),
             ["releases", "download", tag @ .., file] if !tag.is_empty() => (Some(tag.join("/")), Some((*file).to_string())),
             // Anything else may mean one version. The newest instead of it would be a surprise.
-            _ => return Err(format!("byp does not know what {} stands for, so nothing was installed. Use the address of the project, of one release, or of a .byp file of a release.", plain(link))),
+            _ => return Err(format!("blx does not know what {} stands for, so nothing was installed. Use the address of the project, of one release, or of a .blx file of a release.", plain(link))),
         };
-        Ok(Place { project: format!("{owner}/{project}"), tag, file })
+        Ok(Place { project: crate::names::project(&format!("{owner}/{project}")), tag, file })
     }
 
     /// Which project that is right now: its number, and the name it has today.
@@ -155,7 +155,7 @@ impl Place {
     pub fn find(&self, id: Option<&str>) -> Result<Found, String> {
         let (base, pretended) = base();
         let which = self.tag.as_ref().map_or("latest".to_string(), |tag| format!("tags/{tag}"));
-        let none = format!("{} has no finished release on GitHub{}, or it is private. Its maker has to publish one with a .byp file.", self.project, self.tag.as_ref().map_or(String::new(), |t| format!(" called {t}")));
+        let none = format!("{} has no finished release on GitHub{}, or it is private. Its maker has to publish one with a .blx file.", self.project, self.tag.as_ref().map_or(String::new(), |t| format!(" called {t}")));
         let answer = ask(&format!("{base}/repos/{}/releases/{which}", self.project), &none)?;
         let release: Release = serde_json::from_slice(&answer).map_err(|_| UNCLEAR.to_string())?;
         self.pick(release, id, pretended)
@@ -163,9 +163,12 @@ impl Place {
 
     fn pick(&self, release: Release, id: Option<&str>, pretended: bool) -> Result<Found, String> {
         let tag = plain(&release.tag_name);
-        let mut files: Vec<Asset> = release.assets.into_iter().filter(|a| self.file.as_ref().map_or(a.name.ends_with(".byp"), |f| *f == a.name)).collect();
+        let mut files: Vec<Asset> = release.assets.into_iter().filter(|a| self.file.as_ref().map_or(a.name.ends_with(".blx") || a.name.ends_with(".byp"), |f| *f == a.name)).collect();
+        // Beside name.blx lies the same as name.byp, for byp up to 0.6.
+        let twins: Vec<String> = files.iter().filter_map(|a| a.name.strip_suffix(".blx").map(|stem| format!("{stem}.byp"))).collect();
+        files.retain(|a| !twins.contains(&a.name));
         if let Some(id) = id.filter(|_| files.len() > 1) {
-            let own = |a: &Asset| a.name.strip_prefix(id).is_some_and(|rest| rest == ".byp" || rest.strip_prefix('-').is_some_and(|r| r.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit())));
+            let own = |a: &Asset| a.name.strip_prefix(id).is_some_and(|rest| rest == ".blx" || rest == ".byp" || rest.strip_prefix('-').is_some_and(|r| r.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit())));
             if files.iter().filter(|a| own(a)).count() == 1 {
                 files.retain(own);
             }
@@ -175,7 +178,7 @@ impl Place {
             return Err(format!("Release {tag} of {} holds several extensions: {}. Copy the link of the one you want.", self.project, names.join(", ")));
         }
         let Some(asset) = files.pop() else {
-            return Err(format!("Release {tag} of {} has no .byp file. Is it made for v2? An extension for v1 can be brought over with byp convert.", self.project));
+            return Err(format!("Release {tag} of {} has no .blx file. Is it made for v2? An extension for v1 can be brought over with blx convert.", self.project));
         };
         if !pretended && !asset.browser_download_url.starts_with("https://github.com/") {
             return Err("GitHub named a file somewhere else. Nothing was installed.".into());
@@ -237,7 +240,7 @@ mod tests {
 
     #[test]
     fn only_the_news_of_a_page() {
-        let page = "Saves for games.\r\n\r\n![Saves](https://x/page.webp)\r\n\r\n## Install\r\n\r\n    byp install x\r\n\r\n## What is in 1.0.0\r\n\r\n- One\r\n- Two\r\n\r\n## More\r\n\r\n[All](x)\r\n";
+        let page = "Saves for games.\r\n\r\n![Saves](https://x/page.webp)\r\n\r\n## Install\r\n\r\n    blx install x\r\n\r\n## What is in 1.0.0\r\n\r\n- One\r\n- Two\r\n\r\n## More\r\n\r\n[All](x)\r\n";
         assert_eq!(news(page), "- One\n- Two");
         assert_eq!(news("![a](b)\nFixes a crash.\n# Thanks\nto all"), "Fixes a crash.\n# Thanks\nto all");
         assert_eq!(news("## What is new in 2\n"), "");
@@ -253,17 +256,17 @@ mod tests {
         assert!(!is("https://evil.test/github.com/a/b") && !is("roost") && !is("https://github.com.evil.test/a/b"));
         for bad in ["https://github.com/zrzur", "https://github.com/../roost", "https://github.com/a/b%2f..", "https://github.com/a/b/releases/tag/../../x", "https://github.com/a/b/releases/tag/%2e%2e/x", "https://github.com/a/b/releases/tag/%", "https://github.com/a/b/releases/tag",
             // Each of these may mean one version, so the newest is no answer to it.
-            "https://github.com/a/b/tree/v1.0.0", "https://github.com/a/b/blob/main/b.byp", "https://github.com/a/b/raw/main/b.byp", "https://github.com/a/b/commit/abc", "https://github.com/a/b/releases/v1.0.0", "https://github.com/a/b/archive/refs/tags/v1.zip", "https://github.com/a/b/releases/download/b.byp"] {
+            "https://github.com/a/b/tree/v1.0.0", "https://github.com/a/b/blob/main/b.blx", "https://github.com/a/b/raw/main/b.blx", "https://github.com/a/b/commit/abc", "https://github.com/a/b/releases/v1.0.0", "https://github.com/a/b/archive/refs/tags/v1.zip", "https://github.com/a/b/releases/download/b.blx"] {
             assert!(Place::new(bad).is_err(), "{bad}");
         }
-        let one = Place::new("https://github.com/a/b/releases/download/v1.2.0/b-1.2.0.byp").unwrap();
-        assert_eq!((one.tag.as_deref(), one.file.as_deref()), (Some("v1.2.0"), Some("b-1.2.0.byp")));
+        let one = Place::new("https://github.com/a/b/releases/download/v1.2.0/b-1.2.0.blx").unwrap();
+        assert_eq!((one.tag.as_deref(), one.file.as_deref()), (Some("v1.2.0"), Some("b-1.2.0.blx")));
         for (link, tag, file) in [
             ("https://github.com/a/b/releases/tag/release/1.2.0", Some("release/1.2.0"), None),
             ("https://github.com/a/b/releases/tag/release%2F1.2.0", Some("release/1.2.0"), None),
             ("https://github.com/a/b/releases/tag/b%401.2.0", Some("b@1.2.0"), None),
-            ("https://github.com/a/b/releases/download/release/1.2.0/b.byp", Some("release/1.2.0"), Some("b.byp")),
-            ("https://github.com/a/b/releases/latest/download/b.byp", None, Some("b.byp")),
+            ("https://github.com/a/b/releases/download/release/1.2.0/b.blx", Some("release/1.2.0"), Some("b.blx")),
+            ("https://github.com/a/b/releases/latest/download/b.blx", None, Some("b.blx")),
         ] {
             let place = Place::new(link).unwrap();
             assert_eq!((place.tag.as_deref(), place.file.as_deref()), (tag, file), "{link}");
@@ -285,9 +288,9 @@ mod tests {
     fn several_extensions_in_one_release() {
         let place = Place::new("github.com/a/b").unwrap();
         let asset = |name: &str| format!(r#"{{"name":"{name}","browser_download_url":"https://github.com/{name}","digest":"sha256:ab"}}"#);
-        let all = || release(&["chat-1.2.0.byp", "chat-more-1.2.0.byp", "votes.byp"].map(asset).join(","));
+        let all = || release(&["chat-1.2.0.blx", "chat-more-1.2.0.blx", "votes.blx"].map(asset).join(","));
         assert!(place.pick(all(), None, false).err().unwrap().contains("several"));
-        for (id, file) in [("chat", "chat-1.2.0.byp"), ("chat-more", "chat-more-1.2.0.byp"), ("votes", "votes.byp")] {
+        for (id, file) in [("chat", "chat-1.2.0.blx"), ("chat-more", "chat-more-1.2.0.blx"), ("votes", "votes.blx")] {
             assert!(place.pick(all(), Some(id), false).unwrap().file.ends_with(file), "{id}");
         }
         assert!(place.pick(all(), Some("other"), false).is_err());
@@ -297,12 +300,12 @@ mod tests {
     fn picking() {
         let place = Place::new("github.com/a/b").unwrap();
         let asset = |name: &str, host: &str| format!(r#"{{"name":"{name}","browser_download_url":"https://{host}/a/b/releases/download/v1.2.0/{name}","digest":"sha256:ab"}}"#);
-        let good = place.pick(release(&format!("{},{}", asset("b.byp", "github.com"), asset("b.pteroext", "github.com"))), None, false).unwrap();
+        let good = place.pick(release(&format!("{},{}", asset("b.blx", "github.com"), asset("b.pteroext", "github.com"))), None, false).unwrap();
         assert_eq!((good.version.as_str(), good.sha256.as_str(), good.notes.is_none(), good.date.as_deref()), ("1.2.0", "ab", true, Some("2026-12-22")));
         let why = |assets: String| place.pick(release(&assets), None, false).err().unwrap();
-        assert!(why(String::new()).contains("no .byp file"));
-        assert!(why(format!("{},{}", asset("a.byp", "github.com"), asset("b.byp", "github.com"))).contains("a.byp, b.byp"));
-        assert!(why(asset("b.byp", "evil.test")).contains("somewhere else"));
-        assert!(why(r#"{"name":"b.byp","browser_download_url":"https://github.com/a/b/x","digest":null}"#.into()).contains("checksum"));
+        assert!(why(String::new()).contains("no .blx file"));
+        assert!(why(format!("{},{}", asset("a.blx", "github.com"), asset("b.blx", "github.com"))).contains("a.blx, b.blx"));
+        assert!(why(asset("b.blx", "evil.test")).contains("somewhere else"));
+        assert!(why(r#"{"name":"b.blx","browser_download_url":"https://github.com/a/b/x","digest":null}"#.into()).contains("checksum"));
     }
 }

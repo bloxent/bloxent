@@ -38,12 +38,20 @@ export const Go = ({ to = {}, children, ...rest }) => h(PanelLink, { destination
 
 export const Out = ({ to, className = 'byp-link', children }) => h('a', { href: to, target: '_blank', rel: 'noreferrer noopener', className }, children);
 
+/** The page is `byteprint` in the panel and in the notes of the program, and people know it as Bloxent. */
+export const shown = (text) => String(text ?? '').replace(/(^|[\s("])byteprint(?=$|[\s)"]|[.,:;?!](?:$|[\s)"]))/g, '$1bloxent');
+
 let place = '';
+let old = false;
+/** Which program is on the machine, as far as it has said so. */
+export const program = (version) => { old = /^0\.[0-6]\./.test(version ?? ''); };
 /** With several panels on one machine, every command has to say which one it means. */
 export const say = (at) => { place = typeof at === 'string' && /^[\w./:\\-]{1,200}$/.test(at) ? ` --panel ${at}` : ''; };
 
 export function Command({ text: plain, about }) {
-    const text = plain.startsWith('sudo byp ') ? plain + place : plain;
+    // The page can be newer than the program on the machine: up to 0.6 that is called byp.
+    const called = old ? plain.replace(/\bblx (?=[a-z])/, 'byp ') : shown(plain);
+    const text = called.startsWith('sudo ') ? called + place : called;
 
 
     return h('div', { className: 'byp-command' },

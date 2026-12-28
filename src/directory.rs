@@ -173,7 +173,7 @@ pub fn is_here(place: &str) -> bool {
     })
 }
 
-/// The slowest a download may be: 150 kB in 30 seconds. A server that sends a few bytes now and then would hold byp, and with it the
+/// The slowest a download may be: 150 kB in 30 seconds. A server that sends a few bytes now and then would hold blx, and with it the
 /// lock on the panel, for days.
 const WINDOW: Duration = Duration::from_secs(30);
 const LEAST: u64 = 150 << 10;
@@ -252,7 +252,7 @@ pub fn read(place: &str, most: u64) -> Result<Vec<u8>, String> {
 
 impl Directory {
     pub fn load(place: Option<&str>) -> Result<Self, String> {
-        let place = place.ok_or("No extension list was chosen yet. The one of Byteprint: add --directory https://raw.githubusercontent.com/byteprinthq/list/main/list.json --remember. A file or a link to GitHub works without a list.")?;
+        let place = place.ok_or("No extension list was chosen yet. The one of Bloxent: add --directory https://raw.githubusercontent.com/bloxent/list/main/extensions.json --remember. A file or a link to GitHub works without a list.")?;
         let cut = place.rfind(['/', '\\']).map_or(0, |n| n + 1);
         Self::parse(&read(place, MAX_LIST)?, &place[..cut])
     }
@@ -260,11 +260,11 @@ impl Directory {
     /// `base` is where the files next to the list are.
     pub fn parse(bytes: &[u8], base: &str) -> Result<Self, String> {
         if crate::package::is_later(bytes) {
-            return Err("The extension list was made for a newer byp. Yours is brought up to date with: byp self-update".into());
+            return Err("The extension list was made for a newer blx. Yours is brought up to date with: blx self-update".into());
         }
         let mut list: Directory = serde_json::from_slice(bytes).map_err(|e| format!("The extension list cannot be read: {}.", plain(&e.to_string())))?;
         if list.format != 1 {
-            return Err("This is not an extension list byp knows.".into());
+            return Err("This is not an extension list blx knows.".into());
         }
         // No panel can have an extension with such a name.
         list.extensions.retain(|e| valid_id(&e.id));
@@ -302,7 +302,7 @@ impl Directory {
     pub fn need(&self, id: &str) -> Result<&Entry, String> {
         self.get(id).ok_or_else(|| match self.versions(id).first() {
             Some(e) => format!("{id} was withdrawn from the extension list: {}. Nothing was changed.", e.withdrawn.as_deref().unwrap_or_default()),
-            None => format!("{} is not in the extension list. See what is there with byp search.", plain(id)),
+            None => format!("{} is not in the extension list. See what is there with blx search.", plain(id)),
         })
     }
 
@@ -403,7 +403,7 @@ mod tests {
     }
 
     fn entry(version: &str, more: &str) -> String {
-        format!(r#"{{"id":"a","version":"{version}","file":"a.byp","sha256":"00"{more}}}"#)
+        format!(r#"{{"id":"a","version":"{version}","file":"a.blx","sha256":"00"{more}}}"#)
     }
 
     /// A server that gives these answers one after the other. Hands back its address and how often it was asked.
@@ -437,20 +437,20 @@ mod tests {
 
     #[test]
     fn only_the_very_same_project_is_the_same_place() {
-        let from = |file: &str| list(&entry("1.0.0", "").replace("a.byp", file));
-        let good = "https://github.com/byteprinthq/eggs/releases/download/v1.0.0/eggs-1.0.0.byp";
-        assert!(from(good).offers("a", "byteprinthq/eggs") && from(good).offers("a", "Byteprinthq/Eggs"));
-        for other in ["byteprinthq/eggs-x", "byteprinthq/egg", "byteprinthq-x/eggs", "x-byteprinthq/eggs", "byteprinthq/", "byteprinthq", ""] {
+        let from = |file: &str| list(&entry("1.0.0", "").replace("a.blx", file));
+        let good = "https://github.com/bloxent/eggs/releases/download/v1.0.0/eggs-1.0.0.blx";
+        assert!(from(good).offers("a", "bloxent/eggs") && from(good).offers("a", "Byteprinthq/Eggs"));
+        for other in ["bloxent/eggs-x", "bloxent/egg", "bloxent-x/eggs", "x-bloxent/eggs", "bloxent/", "bloxent", ""] {
             assert!(!from(good).offers("a", other), "{other}");
         }
         for file in [
-            "http://github.com/byteprinthq/eggs/releases/download/v1/e.byp", "https://github.com.evil.example/byteprinthq/eggs/releases/download/v1/e.byp",
-            "https://evil.example/github.com/byteprinthq/eggs/releases/download/v1/e.byp", "https://x@evil.example/https://github.com/byteprinthq/eggs/releases/download/v1/e.byp",
-            "https://github.com/byteprinthq/eggs-x/releases/download/v1/e.byp", "https://github.com/byteprinthq/eggs/../../evil/x/releases/download/v1/e.byp",
-            "https://github.com/byteprinthq/eggs/releases/download/../../../../evil/x/e.byp", "https://github.com/byteprinthq/eggs/releases/download/%2e%2e/%2e%2e/e.byp",
-            "https://github.com/byteprinthq/eggs/raw/main/e.byp", "https://github.com/byteprinthq/eggs", "eggs.byp",
+            "http://github.com/bloxent/eggs/releases/download/v1/e.blx", "https://github.com.evil.example/bloxent/eggs/releases/download/v1/e.blx",
+            "https://evil.example/github.com/bloxent/eggs/releases/download/v1/e.blx", "https://x@evil.example/https://github.com/bloxent/eggs/releases/download/v1/e.blx",
+            "https://github.com/bloxent/eggs-x/releases/download/v1/e.blx", "https://github.com/bloxent/eggs/../../evil/x/releases/download/v1/e.blx",
+            "https://github.com/bloxent/eggs/releases/download/../../../../evil/x/e.blx", "https://github.com/bloxent/eggs/releases/download/%2e%2e/%2e%2e/e.blx",
+            "https://github.com/bloxent/eggs/raw/main/e.blx", "https://github.com/bloxent/eggs", "eggs.blx",
         ] {
-            assert!(!from(file).offers("a", "byteprinthq/eggs"), "{file}");
+            assert!(!from(file).offers("a", "bloxent/eggs"), "{file}");
         }
     }
 
@@ -564,8 +564,8 @@ mod tests {
 
     #[test]
     fn a_list_only_reaches_files_it_may_use() {
-        for bad in ["../a.byp", "..", "/etc/passwd", "C:\\\\x", "file:///x", "http://example.com/a.byp", "http://127.0.0.1:9/a.byp"] {
-            let list = list(&entry("1.0.0", "").replace("a.byp", bad));
+        for bad in ["../a.blx", "..", "/etc/passwd", "C:\\\\x", "file:///x", "http://example.com/a.blx", "http://127.0.0.1:9/a.blx"] {
+            let list = list(&entry("1.0.0", "").replace("a.blx", bad));
             assert!(list.fetch(&list.extensions[0]).unwrap_err().contains("may not use"), "{bad}");
         }
     }

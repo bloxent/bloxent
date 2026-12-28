@@ -1,0 +1,44 @@
+# Checks the extension after every push and keeps the finished .blx file under Actions, Artifacts.
+name: Bloxent
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # ---- Fill in these two lines, nothing else ----
+  BLX_FROM: ""      # the address blx is downloaded from, the same as in its install line, without /install.sh
+  BLX_SHA256: ""    # the line of blx-linux-x86_64 in SHA256SUMS at that address, only the long number
+  # -----------------------------------------------
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Get blx
+        run: |
+          if [ -z "$BLX_FROM" ] || [ -z "$BLX_SHA256" ]; then
+            echo "::error::Fill in BLX_FROM and BLX_SHA256 at the top of .github/workflows/bloxent.yml."
+            exit 1
+          fi
+          curl -fsSL --proto '=https' "$BLX_FROM/blx-linux-x86_64" -o "$RUNNER_TEMP/blx"
+          echo "$BLX_SHA256  $RUNNER_TEMP/blx" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/blx"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Check
+        run: blx validate
+      - name: Pack
+        run: blx package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: "*.blx"
+          if-no-files-found: error

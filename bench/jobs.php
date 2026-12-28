@@ -1,6 +1,6 @@
 <?php
 
-// Shared work (docs/shared.md) as an extension without conf.yml does it, and what Byteprint says for others. On a test panel: docker exec -i -u nginx <panel> php < bench/jobs.php
+// Shared work (docs/shared.md) as an extension without conf.yml does it, and what Bloxent says for others. On a test panel: docker exec -i -u nginx <panel> php < bench/jobs.php
 chdir('/app'); require 'vendor/autoload.php'; $app = require 'bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 use Illuminate\Support\Facades\{Event,DB,Cache}; use Byteprint\Admin\Jobs; use Pterodactyl\Models\Server;
 $ok = 0; $is = function (string $what, bool $good, mixed $more = null) use (&$ok) { $good ? $ok++ : print("WRONG $what ".json_encode($more)."\n"); };

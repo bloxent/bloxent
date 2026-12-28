@@ -1,4 +1,4 @@
-//! `byp self-update`: puts the newest published byp in place of this one.
+//! `blx self-update`: puts the newest published blx in place of this one.
 
 use crate::directory::{newer, read};
 use crate::ops::{Done, Options};
@@ -23,10 +23,10 @@ fn signed(key: &str, sums: &[u8], signature: impl FnOnce() -> Result<Vec<u8>, St
         return Ok(false);
     }
     // The last 65 bytes of such a key are the point, the rest only says which kind it is.
-    let der = base64(&body).filter(|d| d.len() == 91 && d[26] == 4).ok_or("This byp was built with a key it cannot read. Get it again from the project's page.")?;
-    let signature = signature().map_err(|why| format!("The release has no signature byp could check, so nothing was changed. {why}"))?;
+    let der = base64(&body).filter(|d| d.len() == 91 && d[26] == 4).ok_or("This blx was built with a key it cannot read. Get it again from the project's page.")?;
+    let signature = signature().map_err(|why| format!("The release has no signature blx could check, so nothing was changed. {why}"))?;
     let key = ring::signature::UnparsedPublicKey::new(&ring::signature::ECDSA_P256_SHA256_ASN1, &der[26..]);
-    key.verify(sums, &signature).map(|()| true).map_err(|_| "The release is not signed by the makers of byp. Nothing was changed. Do not install it from there.".into())
+    key.verify(sums, &signature).map(|()| true).map_err(|_| "The release is not signed by the makers of blx. Nothing was changed. Do not install it from there.".into())
 }
 
 fn base64(text: &str) -> Option<Vec<u8>> {
@@ -46,23 +46,23 @@ fn base64(text: &str) -> Option<Vec<u8>> {
 /// The published file for this machine.
 fn file() -> Result<&'static str, String> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => Ok("byp-linux-x86_64"),
-        ("linux", "aarch64") => Ok("byp-linux-aarch64"),
-        ("windows", "x86_64") => Ok("byp-windows-x86_64.exe"),
-        (os, arch) => Err(format!("There is no published byp for {os} on {arch}. Build it from the source.")),
+        ("linux", "x86_64") => Ok("blx-linux-x86_64"),
+        ("linux", "aarch64") => Ok("blx-linux-aarch64"),
+        ("windows", "x86_64") => Ok("blx-windows-x86_64.exe"),
+        (os, arch) => Err(format!("There is no published blx for {os} on {arch}. Build it from the source.")),
     }
 }
 
 /// The checksum of one file, from the lines `sha256sum` writes.
-/// The first line of the list, `# byp 0.3.0`: what it is a list of. Signed with the rest, so an old release or one of
+/// The first line of the list, `# byp 0.3.0`: what it is a list of. It says byp for good, because byp up to 0.6 takes nothing else. Signed with the rest, so an old release or one of
 /// another program cannot be passed off as the newest.
 fn named(sums: &str, must: bool) -> Result<Option<String>, String> {
     let Some(line) = sums.lines().next().and_then(|l| l.strip_prefix("# ")) else {
         return if must { Err("The release does not say which version it is. Nothing was changed.".into()) } else { Ok(None) };
     };
     match line.trim().split_once(' ') {
-        Some(("byp", version)) if semver::Version::parse(version).is_ok() => Ok(Some(version.into())),
-        _ => Err("The release is not one of byp. Nothing was changed.".into()),
+        Some(("byp" | "blx", version)) if semver::Version::parse(version).is_ok() => Ok(Some(version.into())),
+        _ => Err("The release is not one of blx. Nothing was changed.".into()),
     }
 }
 
@@ -77,32 +77,33 @@ fn beside(program: &Path, ending: &str) -> PathBuf {
 }
 
 /// Asks a program for its version, which also proves that it runs here.
-fn version_of(program: &Path) -> Option<String> {
+pub fn version_of(program: &Path) -> Option<String> {
     let said = Command::new(program).arg("version").output().ok().filter(|o| o.status.success())?;
-    String::from_utf8(said.stdout).ok()?.trim().strip_prefix("byp ").map(str::to_string)
+    let said = String::from_utf8(said.stdout).ok()?;
+    ["blx ", "byp "].iter().find_map(|name| said.trim().strip_prefix(name)).map(str::to_string)
 }
 
 pub fn run(ui: &mut Ui, config: &Config, options: &Options) -> Done {
     let mine = env!("CARGO_PKG_VERSION");
-    let from = std::env::var("BYP_BASE").ok().or_else(|| config.source.clone()).ok_or("byp does not know where it came from, because it was not installed with the install line. Get the newest file the way you got this one.")?;
+    let from = crate::names::var("BASE").ok().or_else(|| config.source.clone()).ok_or("blx does not know where it came from, because it was not installed with the install line. Get the newest file the way you got this one.")?;
     let from = from.trim_end_matches('/');
     let file = file()?;
-    let program = std::env::current_exe().and_then(std::fs::canonicalize).map_err(|e| format!("byp cannot find its own file: {e}."))?;
-    ui.busy("Asking for the newest byp");
+    let program = std::env::current_exe().and_then(std::fs::canonicalize).map_err(|e| format!("blx cannot find its own file: {e}."))?;
+    ui.busy("Asking for the newest blx");
     let sums = read(&format!("{from}/SHA256SUMS"), 1 << 20)?;
     let signed = signed(KEY, &sums, || read(&format!("{from}/SHA256SUMS.sig"), 1 << 10))?;
     let want = wanted(&String::from_utf8_lossy(&sums), file).ok_or_else(|| format!("{from} does not offer {file}. Nothing was changed."))?;
     let offered = named(&String::from_utf8_lossy(&sums), signed)?;
     if let Some(version) = offered.as_ref().filter(|v| newer(mine, v)) {
-        return Err(format!("{from} offers byp {version}, which is older than this one, {mine}. Nothing was changed."));
+        return Err(format!("{from} offers blx {version}, which is older than this one, {mine}. Nothing was changed."));
     }
     let same = std::fs::read(&program).is_ok_and(|now| hex(&Sha256::digest(&now)) == want);
     if same {
-        ui.line(&ui.bold(&format!("byp {mine} is the newest.")));
+        ui.line(&ui.bold(&format!("blx {mine} is the newest.")));
         return Ok(json!({"version": mine, "changed": false}));
     }
     if options.dry_run {
-        ui.line(&format!("There is {} at {from}. It would replace this one, {mine}. Nothing was downloaded or changed.", offered.as_ref().map_or("another byp".to_string(), |v| format!("byp {v}"))));
+        ui.line(&format!("There is {} at {from}. It would replace this one, {mine}. Nothing was downloaded or changed.", offered.as_ref().map_or("another blx".to_string(), |v| format!("blx {v}"))));
         return Ok(json!({"version": offered, "changed": false, "available": true, "signed": signed}));
     }
     ui.busy("Downloading");
@@ -116,15 +117,15 @@ pub fn run(ui: &mut Ui, config: &Config, options: &Options) -> Done {
         let _ = std::fs::remove_file(&new);
         why
     };
-    crate::store::replace(&new, &bytes, 0o755).map_err(|e| clean(format!("{} cannot be written: {e}. Nothing was changed. Run byp with sudo.", new.display())))?;
+    crate::store::replace(&new, &bytes, 0o755).map_err(|e| clean(format!("{} cannot be written: {e}. Nothing was changed. Run blx with sudo.", new.display())))?;
     // Run it before it takes the place of one that works.
-    let version = version_of(&new).ok_or_else(|| clean("The new byp does not run on this machine. Nothing was changed.".into()))?;
+    let version = version_of(&new).ok_or_else(|| clean("The new blx does not run on this machine. Nothing was changed.".into()))?;
     if newer(mine, &version) {
-        return Err(clean(format!("{from} offers byp {version}, which is older than this one, {mine}. Nothing was changed.")));
+        return Err(clean(format!("{from} offers blx {version}, which is older than this one, {mine}. Nothing was changed.")));
     }
-    put(&new, &program).map_err(|e| clean(format!("{} cannot be replaced: {e}. Nothing was changed. Run byp with sudo.", program.display())))?;
-    ui.step(Dot::Good, "byp", &format!("{mine} to {version}"));
-    ui.line("Restore points and settings stay. Its section in the panel is brought up to date with byp admin.");
+    put(&new, &program).map_err(|e| clean(format!("{} cannot be replaced: {e}. Nothing was changed. Run blx with sudo.", program.display())))?;
+    ui.step(Dot::Good, "blx", &format!("{mine} to {version}"));
+    ui.line("Restore points and settings stay. Its section in the panel is brought up to date with blx admin.");
     Ok(json!({"version": version, "previous": mine, "changed": true}))
 }
 
@@ -163,9 +164,9 @@ mod tests {
 
     #[test]
     fn a_release_says_what_it_is() {
-        assert_eq!(named("# byp 0.3.0\n00  byp-x\n", true), Ok(Some("0.3.0".into())));
+        assert_eq!(named("# blx 0.3.0\n00  byp-x\n", true), Ok(Some("0.3.0".into())));
         assert_eq!(named("00  byp-x\n", false), Ok(None));
-        for wrong in ["# node 0.3.0\n", "# byp\n", "# byp new\n", "00  byp-x\n", ""] {
+        for wrong in ["# node 0.3.0\n", "# blx\n", "# blx new\n", "00  byp-x\n", ""] {
             assert!(named(wrong, true).is_err(), "{wrong}");
         }
         assert!(named("# node 0.3.0\n", false).is_err());
@@ -179,17 +180,17 @@ mod tests {
     #[test]
     fn reads_the_checksums() {
         let (a, b) = ("a".repeat(64), "B".repeat(64));
-        let sums = format!("{a}  byp-linux-x86_64\n{b} *byp-windows-x86_64.exe\r\nshort  byp-linux-aarch64\n");
-        assert_eq!(wanted(&sums, "byp-linux-x86_64"), Some(a));
-        assert_eq!(wanted(&sums, "byp-windows-x86_64.exe"), Some("b".repeat(64)));
-        assert!(wanted(&sums, "byp-linux-aarch64").is_none() && wanted(&sums, "byp-linux").is_none());
+        let sums = format!("{a}  blx-linux-x86_64\n{b} *blx-windows-x86_64.exe\r\nshort  blx-linux-aarch64\n");
+        assert_eq!(wanted(&sums, "blx-linux-x86_64"), Some(a));
+        assert_eq!(wanted(&sums, "blx-windows-x86_64.exe"), Some("b".repeat(64)));
+        assert!(wanted(&sums, "blx-linux-aarch64").is_none() && wanted(&sums, "byp-linux").is_none());
     }
 
     #[test]
     fn replaces_a_file_in_one_step() {
         let folder = std::env::temp_dir().join(format!("byp-renew-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
-        let (new, program) = (folder.join("byp.new.exe"), folder.join("byp"));
+        let (new, program) = (folder.join("blx.new.exe"), folder.join("blx"));
         std::fs::write(&new, "new").unwrap();
         std::fs::write(&program, "old").unwrap();
         put(&new, &program).unwrap();

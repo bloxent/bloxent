@@ -2,7 +2,7 @@
 import { createElement as h, useState } from 'react';
 import { Input, SLOT_NAMES, Switch, http, httpErrorToHuman, toast } from '@pterodactyl/sdk';
 import parts from './parts.js';
-import { Box, Command, Dot, Face, Go, Open, useAction } from './ui.js';
+import { Box, Command, Dot, Face, Go, Open, shown, useAction } from './ui.js';
 import { copy } from './ui.js';
 import { Bring } from './work.js';
 import { aboutOf, ago, has, nameOf, t } from './words.js';
@@ -29,10 +29,10 @@ export function Themes({ themes, preview, studio, refresh }) {
 const tones = { done: 'good', failed: 'bad', undone: 'off', unfinished: 'bad', kept: 'off' };
 
 function Point({ point }) {
-    const changes = point.changes.map((one) => `${one.id} ${one.before && one.after && one.before !== one.after ? `${one.before} > ${one.after}` : one.after ?? ''}`.trim());
+    const changes = point.changes.map((one) => `${shown(one.id)} ${one.before && one.after && one.before !== one.after ? `${one.before} > ${one.after}` : one.after ?? ''}`.trim());
 
     return h('li', { className: 'byp-row' }, h(Dot, { tone: tones[point.result] ?? 'off' }),
-        h('div', { className: 'byp-row-text' }, h('p', {}, h('code', { dir: 'ltr' }, `byp ${point.command}`)),
+        h('div', { className: 'byp-row-text' }, h('p', {}, h('code', { dir: 'ltr' }, `blx ${shown(point.command)}`)),
             h('p', { className: 'byp-soft' }, h('span', {}, has(`result_${point.result}`) ? t(`result_${point.result}`) : point.result), changes.slice(0, 6).map((text, n) => h('bdi', { key: n }, text)), changes.length > 6 && h('span', {}, t('andMore', { count: changes.length - 6 })), point.database && h('span', {}, t('databaseKept')))),
         h('time', { className: 'byp-soft', dateTime: new Date(point.time * 1000).toISOString() }, ago(point.time)));
 }
@@ -43,7 +43,7 @@ function Did({ one }) {
     const to = one.before && one.after && one.before !== one.after ? `${one.before} > ${one.after}` : one.after ?? one.before ?? '';
 
     return h('li', { className: 'byp-row' }, h(Dot, { tone: saw[one.result] ?? 'off' }),
-        h('div', { className: 'byp-row-text' }, h('p', {}, h('strong', {}, one.id === 'byteprint' ? 'Byteprint' : nameOf({ id: one.id, name: one.id })), h('bdi', { className: 'byp-soft', dir: 'ltr' }, to)),
+        h('div', { className: 'byp-row-text' }, h('p', {}, h('strong', {}, one.id === 'byteprint' ? 'Bloxent' : nameOf({ id: one.id, name: one.id })), h('bdi', { className: 'byp-soft', dir: 'ltr' }, to)),
             h('p', { className: 'byp-soft' }, h('span', {}, t(one.what === 'get' && one.before ? 'history_update' : `history_${one.what}`)), one.result === 'failed' && h('span', {}, t('result_failed')), one.who && h('bdi', {}, one.who))),
         h('time', { className: 'byp-soft', dateTime: new Date(one.time * 1000).toISOString() }, ago(one.time)));
 }
@@ -68,7 +68,7 @@ export function History({ notes, refresh }) {
         h(Nightly, { on: notes.nightly, refresh }),
         h(Box, { title: t('changedHere'), note: t('changedText') }, did.length ? h('ul', { className: 'byp-list byp-long' }, did.map((one, n) => h(Did, { key: `${one.time}-${n}`, one }))) : h('p', { className: 'byp-text' }, t('nothingYet'))),
         points.length > 0 && h(Box, { title: t('changed') }, h('ul', { className: 'byp-list' }, points.map((point) => h(Point, { key: point.number, point })))),
-        h(Box, { title: t('goBack'), note: t('goBackText') }, h(Command, { text: 'sudo byp undo', about: t('undoText') }), h(Command, { text: 'sudo byp off --all', about: t('emergency') })),
+        h(Box, { title: t('goBack'), note: t('goBackText') }, h(Command, { text: 'sudo blx undo', about: t('undoText') }), h(Command, { text: 'sudo blx off --all', about: t('emergency') })),
     );
 }
 
@@ -104,9 +104,9 @@ export function Build() {
 
     return h('div', { className: 'byp-stack' },
         h(Box, { title: t('start'), note: t('startText') },
-            ['byp lab', 'byp init my-extension', 'byp convert my-extension.blueprint', 'byp create my-panel --template layout', 'byp dev --lab', 'byp package'].map((text, n) => h(Command, { key: text, text, about: t(`build_${n + 1}`) }))),
+            ['blx lab', 'blx init my-extension', 'blx convert my-extension.blueprint', 'blx create my-panel --template layout', 'blx dev --lab', 'blx package'].map((text, n) => h(Command, { key: text, text, about: t(`build_${n + 1}`) }))),
         h(Box, { title: t('places'), note: t('placesText') }, h(Switch, { checked: on, onChange: mark, label: t('placesShow') })),
         h(Finder, { title: t('slots', { count: SLOT_NAMES.length }), note: t('slotsText'), label: t('search'), items: SLOT_NAMES.map((name) => ({ name, copy: `slots.register('${name}', Component);` })) }),
-        h(Finder, { title: t('parts', { count: parts.length }), note: t('partsText'), label: t('search'), items: parts.map((one) => ({ name: one.name, text: one.about, copy: `byp take ${one.name}` })) }),
+        h(Finder, { title: t('parts', { count: parts.length }), note: t('partsText'), label: t('search'), items: parts.map((one) => ({ name: one.name, text: one.about, copy: `blx take ${one.name}` })) }),
     );
 }

@@ -4,46 +4,46 @@ You need a Pterodactyl **v2** panel on Linux, installed on the machine or in Doc
 
 ## Start
 
-    curl -fsSL https://github.com/byteprinthq/byteprint/releases/latest/download/install.sh | sh
+    curl -fsSL https://github.com/bloxent/bloxent/releases/latest/download/install.sh | sh
 
-That brings `byp`, the page **Admin, Byteprint**, every extension of the list and the theme Roost, behind one restore point:
-`byp undo` takes all of it back, `byp theme classic` only the look. Less: `--kit starter`, `--kit minecraft`, `--no-theme` or `--only-tool`,
+That brings `blx`, the page **Admin, Bloxent**, every extension of the list and the theme Roost, behind one restore point:
+`blx undo` takes all of it back, `blx theme classic` only the look. Less: `--kit starter`, `--kit minecraft`, `--no-theme` or `--only-tool`,
 after ` -s -- ` behind `sh`. What cannot be installed is named and left out, and the rest goes on. Too little memory or disk is seen before
 anything is changed. A theme is never put over one you chose, and an update never changes the theme.
 
 What it costs: the panel checks every installed extension for every answer, also those that are switched off. With all of them an answer takes
-more than twice the work it takes with five. On a small machine take out what you do not use: `byp remove <name>`.
+more than twice the work it takes with five. On a small machine take out what you do not use: `blx remove <name>`.
 
-A panel that took everything gets what the list has new with `byp update`, switched off until you switch it on. All other panels only get
+A panel that took everything gets what the list has new with `blx update`, switched off until you switch it on. All other panels only get
 updates of what they have.
 
-Then type `byp` whenever you want something. The arrow keys move, Enter chooses, Escape goes back.
+Then type `blx` whenever you want something. The arrow keys move, Enter chooses, Escape goes back.
 Everything in the menu is also a command:
 
 | Command | What it does |
 |---|---|
-| `byp install <link, name or file>` | Check an extension, install it and turn it on, with everything it needs |
-| `byp search [words]` / `byp show <name>` | Look through the extension list / everything about one of them |
-| `byp kit` / `byp kit <name>` | See the kits / install one. `byp kit everything` is all of the list |
-| `byp off <name>` / `byp on <name>` | Pause it, or turn it back on |
-| `byp update [name]` | Update one or all. With `--dry-run` it only says what is new |
-| `byp undo [name]` | Go back to before the last change. With a number from `byp history`: to that point |
-| `byp undo --cut-off` | Go back over everything that was cut off half way, by a power cut or a lost connection. The install line, run again, does that by itself and starts anew |
-| `byp remove <name>` | Take it out. In a terminal it says what goes for good and asks once |
-| `byp list`, `byp info`, `byp history` | What is there and what happened |
-| `byp ready <version>` | Which extensions work with that panel version |
-| `byp doctor` | Find a problem and the command that fixes it |
-| `byp backup [folder]` | Everything in one file |
-| `byp backup restore <file>` | Bring the panel back to that file |
-| `byp self-update` | Get the newest `byp` |
+| `blx install <link, name or file>` | Check an extension, install it and turn it on, with everything it needs |
+| `blx search [words]` / `blx show <name>` | Look through the extension list / everything about one of them |
+| `blx kit` / `blx kit <name>` | See the kits / install one. `blx kit everything` is all of the list |
+| `blx off <name>` / `blx on <name>` | Pause it, or turn it back on |
+| `blx update [name]` | Update one or all. With `--dry-run` it only says what is new |
+| `blx undo [name]` | Go back to before the last change. With a number from `blx history`: to that point |
+| `blx undo --cut-off` | Go back over everything that was cut off half way, by a power cut or a lost connection. The install line, run again, does that by itself and starts anew |
+| `blx remove <name>` | Take it out. In a terminal it says what goes for good and asks once |
+| `blx list`, `blx info`, `blx history` | What is there and what happened |
+| `blx ready <version>` | Which extensions work with that panel version |
+| `blx doctor` | Find a problem and the command that fixes it |
+| `blx backup [folder]` | Everything in one file |
+| `blx backup restore <file>` | Bring the panel back to that file |
+| `blx self-update` | Get the newest `blx` |
 
 `--dry-run` checks without changing anything. `--json` answers for scripts. Exit codes: 0 done,
-1 stopped or failed, 2 wrong use, 3 another `byp` is changing this panel. Only one can do that at a time: `--wait` waits
+1 stopped or failed, 2 wrong use, 3 another `blx` is changing this panel. Only one can do that at a time: `--wait` waits
 for it, 15 minutes at most.
 
-## Byteprint in your panel
+## Bloxent in your panel
 
-The install line adds a section of its own to the admin area: **Admin, Byteprint**. If it is missing: `byp admin`.
+The install line adds a section of its own to the admin area: **Admin, Bloxent**. If it is missing: `blx admin`.
 
 - **Overview**: every extension by what it is for, with a search. What needs you comes first, in plain words and with the button or the
   command that solves it. "Not set up yet" stands on what waits for a key or a first entry from you.
@@ -53,85 +53,85 @@ The install line adds a section of its own to the admin area: **Admin, Byteprint
   switches it on and brings what it needs. A `.pteroext` file of your own goes in with **Choose a file**, or dropped anywhere on the page,
   several at once too. You see what is in it before anything happens.
 - **Themes**, and the studio of the theme when it has one, as Roost does.
-- **History**: what was changed on this page and with `byp`. **Updates at night** is a switch there, off until you turn it on.
+- **History**: what was changed on this page and with `blx`. **Updates at night** is a switch there, off until you turn it on.
 - **Health**: whether what the panel stands on works: database, cache, background work, scheduler, mail, disk and its own files. Each is asked by itself and
   has a few seconds, so one that is down does not hide the others. Below stands what extensions are doing right now. It only looks. When the panel lets
-  nobody in any more, `byp doctor` on the machine knows more.
+  nobody in any more, `blx doctor` on the machine knows more.
 - **Log**: the panel's own log, newest first, with a search. Passwords, keys and tokens the panel knows, whatever looks like one, and addresses of people and
   machines are replaced by a number before anything is sent.
 - **Build**: everything for people who make extensions and themes.
 
 **Updates** stand on the Overview: one by one, or **Update all**. The version before is kept, one for each extension. A new version that does not
 start goes back by itself, and the page says why. **Back to** on the page of an extension brings the version before when you want it. This
-takes back the files, not what the newer version did to its tables: for that there is `byp undo --with-database`, for changes made with `byp`.
+takes back the files, not what the newer version did to its tables: for that there is `blx undo --with-database`, for changes made with `blx`.
 
 What comes from the list must have the checksum the list names, or it is not installed. The panel's own installer does the work, so its checks
-hold too. Only administrators can open the page. An administrator of the panel can install extensions without Byteprint as well, so protect these
+hold too. Only administrators can open the page. An administrator of the panel can install extensions without Bloxent as well, so protect these
 accounts, with two-factor authentication for example.
 
-`byp` on the machine is still the stronger tool: it copies the database before a change, brings a panel back that does not open at all, moves a 1.x
+`blx` on the machine is still the stronger tool: it copies the database before a change, brings a panel back that does not open at all, moves a 1.x
 panel, and knows what the page did. With several panels on one machine the commands on the page name the panel.
 
-**Without a terminal** the page comes onto a panel as a file: `byteprint-<version>.pteroext` from the release, uploaded under **Admin, Extensions**.
-`byp admin <folder>` writes the same file.
+**Without a terminal** the page comes onto a panel as a file: `bloxent-<version>.pteroext` from the release, uploaded under **Admin, Extensions**.
+`blx admin <folder>` writes the same file.
 
-Take it out: `byp remove byteprint`.
+Take it out: `blx remove bloxent`.
 
 ## Extensions from GitHub
 
-Copy the address of the project and put it behind `byp install`:
+Copy the address of the project and put it behind `blx install`:
 
-    byp install https://github.com/name/project
+    blx install https://github.com/name/project
 
-That takes the newest finished release. The address of an older release, or of one `.byp` file in it, works as well. A theme
-is shown to everybody at once with `byp theme https://github.com/name/project`. `byp` compares the file with the checksum
-GitHub names, checks it like any other and remembers the project, so that `byp update` finds new versions there.
+That takes the newest finished release. The address of an older release, or of one `.blx` file in it, works as well. A theme
+is shown to everybody at once with `blx theme https://github.com/name/project`. `blx` compares the file with the checksum
+GitHub names, checks it like any other and remembers the project, so that `blx update` finds new versions there.
 The address of a branch, a folder or a file in the source is refused, because it could mean another version than the newest.
 
-`byp` remembers the number of the project on GitHub too, not only its name. A name can go to somebody else, a number cannot. When
-an installed extension would come from another project, another owner, or from a file or list instead of its project, `byp` asks
+`blx` remembers the number of the project on GitHub too, not only its name. A name can go to somebody else, a number cannot. When
+an installed extension would come from another project, another owner, or from a file or list instead of its project, `blx` asks
 first. `--yes` does not answer that question. If you trust the new place, say it with `--new-source`. When GitHub does not
-answer, `byp` says so and takes the extension from nowhere else.
+answer, `blx` says so and takes the extension from nowhere else.
 
 ## A file or a name
 
-`byp install chat` always means the extension `chat` of your list, also when a folder of that name lies where you are. A path is
-written as one: `./chat`, `/root/chat`, or a file with its ending, `chat-1.0.0.byp`. The same goes for `byp theme` and `byp kit`,
+`blx install chat` always means the extension `chat` of your list, also when a folder of that name lies where you are. A path is
+written as one: `./chat`, `/root/chat`, or a file with its ending, `chat-1.0.0.blx`. The same goes for `blx theme` and `blx kit`,
 whose files end in `.json`.
 
 ## Extensions by name
 
-The install line chooses the list of Byteprint, [byteprinthq/list](https://github.com/byteprinthq/list). To use one of somebody you trust instead, choose it once:
+The install line chooses the list of Bloxent, [bloxent/list](https://github.com/bloxent/list). To use one of somebody you trust instead, choose it once:
 
-    byp search --directory https://example.com/list.json --remember
+    blx search --directory https://example.com/list.json --remember
 
-Then `byp search chat` finds extensions, `byp show <name>` says what one does, what is new and whether it fits your panel,
-and `byp install <name>` gets it. When a version is withdrawn from the list, `byp update` and `byp doctor` tell you why, and it is
+Then `blx search chat` finds extensions, `blx show <name>` says what one does, what is new and whether it fits your panel,
+and `blx install <name>` gets it. When a version is withdrawn from the list, `blx update` and `blx doctor` tell you why, and it is
 not installed any more, not from a file or from GitHub either. To run a list of your own: [Your own extension list](lists.md).
 
 ## The same setup on every panel
 
-    byp kit save my-setup.json        on the first panel
-    byp kit my-setup.json             on the next one
+    blx kit save my-setup.json        on the first panel
+    blx kit my-setup.json             on the next one
 
 The file holds names and versions, no settings, passwords or data. A kit installs completely or not
-at all, and one `byp undo` takes all of it back.
+at all, and one `blx undo` takes all of it back.
 
 ## Change the look
 
-    byp theme                    the themes you have, with their colours
-    byp theme my-look.byp        install a theme and show it to everyone, in one step
-    byp theme classic            back to the panel's own look
+    blx theme                    the themes you have, with their colours
+    blx theme my-look.blx        install a theme and show it to everyone, in one step
+    blx theme classic            back to the panel's own look
 
-A theme can change the colours or the whole layout. Your extensions follow it. `byp undo` takes one step back.
+A theme can change the colours or the whole layout. Your extensions follow it. `blx undo` takes one step back.
 Where a theme is set up depends on it: under Admin, Themes, Settings, or on a page of its own, as Roost has with Admin, Loupe.
-`byp theme` names the place. If you still see the old look, press Stop preview under Admin, Themes.
+`blx theme` names the place. If you still see the old look, press Stop preview under Admin, Themes.
 
 ## Backup
 
-    byp backup /root                          one file, for example byteprint-backup-2026-12-22-185407.tar.gz
-    byp backup restore <file>                 bring it back
-    byp backup restore <file> --dry-run       check the file and see what would be overwritten
+    blx backup /root                          one file, for example bloxent-backup-2026-12-22-185407.tar.gz
+    blx backup restore <file>                 bring it back
+    blx backup restore <file> --dry-run       check the file and see what would be overwritten
 
 In the file: the database, the keys (`APP_KEY` and `HASHIDS_SALT`) with the panel's `.env`, all extensions and
 everything people uploaded. Not in it: the files of the game servers, your compose file, the web server's
@@ -145,12 +145,12 @@ place and looks whether the panel runs. If not, it goes back. Two things have a 
 
 - **Other keys** (`--with-key`), for example on a new machine. Without its key nobody can read the passwords and
   tokens in the database, so there is no restore without it. Only the two keys are written to `.env`. Address,
-  database, cache and mail stay as they are on this machine. If the keys are set in the compose file, `byp` cannot
+  database, cache and mail stay as they are on this machine. If the keys are set in the compose file, `blx` cannot
   change them there and tells you what to do.
 - **Another panel version** (`--other-version`). An older database is brought up to date with the panel's own
   migrations. For a newer one, install that panel version first.
 
-On a new machine: install the panel as its own guide says, with its tables, then `byp backup restore <file>`.
+On a new machine: install the panel as its own guide says, with its tables, then `blx backup restore <file>`.
 
 ## Where your data lives in Docker
 
@@ -160,24 +160,24 @@ A container is made anew with every upgrade. Only what is on a mount stays.
 |---|---|---|
 | `/app/var` | The keys | Passwords and tokens in the database cannot be read any more |
 | `/app/extensions` | Extensions | All of them |
-| `/app/public/assets/extensions` | Their page files | Their pages stay empty until `byp doctor --fix` |
+| `/app/public/assets/extensions` | Their page files | Their pages stay empty until `blx doctor --fix` |
 | `/app/storage/app` | Uploads: logo, pictures, files in settings | All of them |
 
 The database has a container and a mount of its own. **The panel's example compose file has no line for
-`/app/storage/app`.** `byp doctor` tells you what is missing, with the line to add. Copy the folder out
+`/app/storage/app`.** `blx doctor` tells you what is missing, with the line to add. Copy the folder out
 first, as it says: an empty mount would hide what is there.
 
 ## From 1.x to 2.x
 
-    sudo byp move --look          only looks: what is in the way, what stays behind
-    sudo byp move                 prepares, rehearses, asks, then switches
-    sudo byp move back            the old panel again, also after a move that was cut off
-    sudo byp move away            deletes what is left over, when all is well
+    sudo blx move --look          only looks: what is in the way, what stays behind
+    sudo blx move                 prepares, rehearses, asks, then switches
+    sudo blx move back            the old panel again, also after a move that was cut off
+    sudo blx move away            deletes what is left over, when all is well
 
 It works for a panel in a folder and for one in Docker that runs `ghcr.io/pterodactyl/panel` from a compose file, both from 1.12 on
 and with MySQL or MariaDB. Game servers go on running all the time.
 
-What `byp move` does:
+What `blx move` does:
 
 1. It looks, like `--look`. If something has to go first, it says what and stops. PHP and its parts are never installed for you: you
    get the lines for your system.
@@ -188,28 +188,28 @@ What `byp move` does:
 5. The switch: the web server gets the part for `/assets/`, the panel closes, a safety copy of the database is made, the database moves,
    the folders change places, and the page has to open. If anything is not as before, the old panel comes back by itself with the reason.
 
-**The database user.** Most panels have one that may not make a second database. Then `byp` asks the database as its administrator on the
-same machine, the way `sudo mariadb` does. If the database is somewhere else, `byp` prints two lines to run there first.
+**The database user.** Most panels have one that may not make a second database. Then `blx` asks the database as its administrator on the
+same machine, the way `sudo mariadb` does. If the database is somewhere else, `blx` prints two lines to run there first.
 
 **What does not come along:** Blueprint and its extensions, themes, and files somebody changed by hand. They are made for 1.x and stay in the old
-folder. `--look` names them. Rows they have in the database stay. For 2.x, `byp admin` brings Byteprint's page, all extensions of the list and
-the theme Roost in one step. After `byp move back` these stay with the 2.x that was tried, and so do `byp`'s restore points for them.
+folder. `--look` names them. Rows they have in the database stay. For 2.x, `blx admin` brings Bloxent's page, all extensions of the list and
+the theme Roost in one step. After `blx move back` these stay with the 2.x that was tried, and so do `blx`'s restore points for them.
 
-**What is kept:** the old panel in `/var/www/pterodactyl-1.x`, and the safety copy in `byp`'s own folder, readable only for root. It holds
+**What is kept:** the old panel in `/var/www/pterodactyl-1.x`, and the safety copy in `blx`'s own folder, readable only for root. It holds
 passwords and tokens in the panel's own encryption, so treat it like a backup.
 
-**Going back later** brings the panel back as it was before the switch. What people did since then is not in it; `byp` says so, asks, and keeps
+**Going back later** brings the panel back as it was before the switch. What people did since then is not in it; `blx` says so, asks, and keeps
 the new panel and a copy of its database.
-In Docker, uploads and the settings of nginx come out of a copy with checksums. `byp` reads them again in the old panel's container before
+In Docker, uploads and the settings of nginx come out of a copy with checksums. `blx` reads them again in the old panel's container before
 that one starts, and it stops with the reason if a file is missing or different.
-That copy needs room. `byp` looks for it while the new panel still runs, and changes nothing if there is too little. If the copy cannot be
-finished all the same, `byp` opens the new panel again and says why.
+That copy needs room. `blx` looks for it while the new panel still runs, and changes nothing if there is too little. If the copy cannot be
+finished all the same, `blx` opens the new panel again and says why.
 
-Each step is written down before it is taken. After a power cut, `byp` says in every command that a move was cut off, and `byp move back` puts it right.
+Each step is written down before it is taken. After a power cut, `blx` says in every command that a move was cut off, and `blx move back` puts it right.
 Closing the terminal does not stop it.
-If it was cut off at the very end, when everything had been checked, `byp move` finishes it.
+If it was cut off at the very end, when everything had been checked, `blx move` finishes it.
 
-How long the panel is off depends on the database, and `byp` says how long it will be before it asks. Measured on one computer: about 6 seconds with
+How long the panel is off depends on the database, and `blx` says how long it will be before it asks. Measured on one computer: about 6 seconds with
 a small one, and about 15 in Docker or with 700 MB.
 
 A panel older than 1.12 goes to the newest 1.x first. Nodes work with both panels from Wings 1.13.2 on.
@@ -221,9 +221,9 @@ Compose. Not tried: machines with ARM processors, Podman, and systems with SELin
 
 Replace `2.1.0` with the version you want.
 
-1. `byp doctor` has nothing to fix. In Docker this matters most for *Storage*.
-2. `byp ready 2.1.0` says which extensions work with it.
-3. `byp backup /root`, and copy the file to another machine.
+1. `blx doctor` has nothing to fix. In Docker this matters most for *Storage*.
+2. `blx ready 2.1.0` says which extensions work with it.
+3. `blx backup /root`, and copy the file to another machine.
 4. Upgrade, the way the panel describes it.
 
    In Docker, with the new version as the image tag in your compose file:
@@ -237,76 +237,76 @@ Replace `2.1.0` with the version you want.
 
        php artisan p:upgrade --release=2.1.0
 
-5. `byp doctor` again. It compares what every extension uses with what the new version still has, and names what does not fit.
+5. `blx doctor` again. It compares what every extension uses with what the new version still has, and names what does not fit.
 
 If the migration stops with an error, do not start the new version. To go back: put the old version in place again,
-start it, and `byp backup restore <file>`.
+start it, and `blx backup restore <file>`.
 
 ## When something is wrong
 
 | What you see | What to do |
 |---|---|
-| The panel is an empty page or an error | `byp doctor --find` finds the extension and turns it off |
-| The panel does not even start after a new version | `byp doctor`, then what it says. byp works beside the container that stops, and starts it again |
-| It has to work again right now | `byp off --all`, later `byp on --all` |
-| "Fits: … is gone" in `byp doctor` | The panel changed, and that part of the extension has nothing to work with. The rest works. `byp update <id>`; if there is nothing newer yet, use it without that part or turn it off with `byp off <id>` |
-| An extension turned itself off, and the page Byteprint says why | PHP could not load it on this version of the panel, which would have closed every page. Its data stays. Update it, then turn it on again |
-| The panel runs, but something in it is broken | `byp doctor --find` asks you after each step whether it is still there |
-| "The panel may not write its own files" | `byp doctor --fix` (happens after running the panel's commands as root) |
-| `byp doctor` names a leftover, such as `extensions/.previous-…` | The panel moved an old version aside and could not delete it, mostly because files in it belong to another user. It does no harm. `byp doctor --fix` asks, then deletes it, but never one that may be the only copy of an extension |
-| The page of an extension stays empty | `byp doctor`, then `byp doctor --fix` if its page files are missing |
-| Mail, schedules or installs do not happen | Admin, Byteprint, Health says which part stands still and what to set |
-| It was fine before the last change | `byp undo` |
-| "Cannot be read" next to an extension | The panel skips it. `byp install <file>` puts a good one in its place and its settings stay. `byp remove <name>` takes it out. What lay there is kept both times, and `byp undo <name>` brings exactly that back |
-| The power went or the connection broke during a change | `byp undo` puts back what was half done |
-| The panel says it is in maintenance mode | `byp doctor --fix`, if nobody is working on it. It asks first. `byp` itself never opens a panel you closed |
-| It was fine before, and data changed too | `byp undo --with-database` |
+| The panel is an empty page or an error | `blx doctor --find` finds the extension and turns it off |
+| The panel does not even start after a new version | `blx doctor`, then what it says. blx works beside the container that stops, and starts it again |
+| It has to work again right now | `blx off --all`, later `blx on --all` |
+| "Fits: … is gone" in `blx doctor` | The panel changed, and that part of the extension has nothing to work with. The rest works. `blx update <id>`; if there is nothing newer yet, use it without that part or turn it off with `blx off <id>` |
+| An extension turned itself off, and the page Bloxent says why | PHP could not load it on this version of the panel, which would have closed every page. Its data stays. Update it, then turn it on again |
+| The panel runs, but something in it is broken | `blx doctor --find` asks you after each step whether it is still there |
+| "The panel may not write its own files" | `blx doctor --fix` (happens after running the panel's commands as root) |
+| `blx doctor` names a leftover, such as `extensions/.previous-…` | The panel moved an old version aside and could not delete it, mostly because files in it belong to another user. It does no harm. `blx doctor --fix` asks, then deletes it, but never one that may be the only copy of an extension |
+| The page of an extension stays empty | `blx doctor`, then `blx doctor --fix` if its page files are missing |
+| Mail, schedules or installs do not happen | Admin, Bloxent, Health says which part stands still and what to set |
+| It was fine before the last change | `blx undo` |
+| "Cannot be read" next to an extension | The panel skips it. `blx install <file>` puts a good one in its place and its settings stay. `blx remove <name>` takes it out. What lay there is kept both times, and `blx undo <name>` brings exactly that back |
+| The power went or the connection broke during a change | `blx undo` puts back what was half done |
+| The panel says it is in maintenance mode | `blx doctor --fix`, if nobody is working on it. It asks first. `blx` itself never opens a panel you closed |
+| It was fine before, and data changed too | `blx undo --with-database` |
 
-Undoing an installation takes the extension out again, with everything people set, uploaded or wrote in it since. `byp` says what
+Undoing an installation takes the extension out again, with everything people set, uploaded or wrote in it since. `blx` says what
 that is, asks, keeps a copy and names the command that brings it back. Without a terminal it needs `--yes`.
 
 `undo --with-database` puts back the **whole** panel database, so everything saved since then is lost.
 It asks first, and keeps a copy of the database as it was. When the database does not answer, nothing is begun.
 
-If that is cut off, the database may be only half there. The panel then stays in maintenance mode, and `byp` changes nothing else:
-every command says so and names the one that finishes it, `byp undo <number> --with-database`. The copy from before is named too.
-Afterwards the panel is open again, unless you had closed it yourself. The same holds for `byp backup restore <file>`.
+If that is cut off, the database may be only half there. The panel then stays in maintenance mode, and `blx` changes nothing else:
+every command says so and names the one that finishes it, `blx undo <number> --with-database`. The copy from before is named too.
+Afterwards the panel is open again, unless you had closed it yourself. The same holds for `blx backup restore <file>`.
 
-`byp` also leaves a note about it in the panel, `var/.byteprint-database.json` in a container and `storage/.byteprint-database.json`
-on a machine, until it is settled. So a `byp` on another computer, of another user, or without its own notes knows it too, and names
+`blx` also leaves a note about it in the panel, `var/.byteprint-database.json` in a container and `storage/.byteprint-database.json`
+on a machine, until it is settled. So a `blx` on another computer, of another user, or without its own notes knows it too, and names
 the computer and the folder with the copies. If that note cannot be written, for example on a full disk, nothing is begun. In a
 container it lasts as long as `/app/var`: keep that folder on a volume, as the panel's own compose file does. The maintenance page
-is not on a volume, so a new container opens the panel again; `byp doctor` says so. A program that is not
-`byp` does not look at the note. Every extension could write into it, so `byp` shows a place from it only when it is a plain path.
+is not on a volume, so a new container opens the panel again; `blx doctor` says so. A program that is not
+`blx` does not look at the note. Every extension could write into it, so `blx` shows a place from it only when it is a plain path.
 
-If the copies are gone for good, a whole backup settles it: `byp backup restore <file>`. If you brought the database back yourself,
-say so with `byp settle`. It asks for a whole sentence in a terminal, and `--yes` does not answer it.
+If the copies are gone for good, a whole backup settles it: `blx backup restore <file>`. If you brought the database back yourself,
+say so with `blx settle`. It asks for a whole sentence in a terminal, and `--yes` does not answer it.
 
-When another `byp` settled it meanwhile, the first one still knows of its own beginning. It then sends you to look at the panel first.
-If you go back all the same, it keeps a copy of what is there now, as with every `byp undo`.
+When another `blx` settled it meanwhile, the first one still knows of its own beginning. It then sends you to look at the panel first.
+If you go back all the same, it keeps a copy of what is there now, as with every `blx undo`.
 
-A copy that `byp` made while the database may have been only half there says so in itself. No message sends you to it, and
-`byp backup restore` takes it only with `--half`.
+A copy that `blx` made while the database may have been only half there says so in itself. No message sends you to it, and
+`blx backup restore` takes it only with `--half`.
 
-## byp's own notes
+## blx's own notes
 
 `memory.json` beside the restore points holds which extensions come from GitHub, what the files of each looked like, and what
-`byp off --all` paused. If it cannot be read, commands that change something stop, and those that only look warn. Put a good copy
-back, or add `--new-notes`: `byp` starts new notes and keeps the old file beside them. The restore points stay in any case.
+`blx off --all` paused. If it cannot be read, commands that change something stop, and those that only look warn. Put a good copy
+back, or add `--new-notes`: `blx` starts new notes and keeps the old file beside them. The restore points stay in any case.
 
 ## Where the panel is
 
-`byp` looks in `/var/www/pterodactyl`, `/var/www/panel`, `/var/www/html/pterodactyl` and `/srv/pterodactyl`, then where the
+`blx` looks in `/var/www/pterodactyl`, `/var/www/panel`, `/var/www/html/pterodactyl` and `/srv/pterodactyl`, then where the
 service `pteroq` runs, then for a running `pterodactyl/panel` container, with Docker or Podman. For another
-place, once: `byp info --panel /path --remember` or `byp info --panel docker:NAME --remember`.
-If the page opens at an address `byp` does not find by itself, add `--url https://panel.example.com`.
+place, once: `blx info --panel /path --remember` or `blx info --panel docker:NAME --remember`.
+If the page opens at an address `blx` does not find by itself, add `--url https://panel.example.com`.
 
 ## What it was tried with
 
 Each of these was a clean system in a container, with the install line, an extension, one that breaks the panel, undo, backup,
-and byp taken out again.
+and blx taken out again.
 
-| System | Panel on the machine itself | byp alone |
+| System | Panel on the machine itself | blx alone |
 |---|---|---|
 | Debian 13 | yes, PHP 8.4 | yes |
 | Ubuntu 24.04, 26.04 | yes, PHP 8.3 and 8.5 | yes |
@@ -320,14 +320,14 @@ SELinux is on, and ARM.
 |---|---|
 | 2.0.0 | Everything |
 | 2.0.0-beta.3, beta.4 | Install, update, undo, themes, backup and the section in the admin area work. Bring them to 2.0.0 all the same |
-| 1.x | `byp move` takes it to 2.x. Every other command says that it is for v2 and changes nothing |
+| 1.x | `blx move` takes it to 2.x. Every other command says that it is for v2 and changes nothing |
 
-A newer panel than 2.0: `byp doctor` says that it was not tried. As long as the panel's commands answer the same way, all of
-it works. If they do not, `byp` says so in words and changes nothing.
+A newer panel than 2.0: `blx doctor` says that it was not tried. As long as the panel's commands answer the same way, all of
+it works. If they do not, `blx` says so in words and changes nothing.
 
-## Keep byp new
+## Keep blx new
 
-    sudo byp self-update
+    sudo blx self-update
 
 It asks the address it was installed from, compares the checksum, starts the new one once and only then puts it in place.
 It does not look for updates by itself. The install line again does the same. With `--dry-run` it only says whether there is another
@@ -337,12 +337,12 @@ one, and downloads or starts no program. Releases are not signed yet; [how that 
 
 - Extensions can read everything the panel can. The checks find mistakes, not bad intentions. Install
   what you trust.
-- The panel deletes an extension's settings and the files uploaded in them when it is removed. `byp` keeps both,
-  with a copy of the database. `byp undo <name> --with-database` brings them back.
-- An extension should take its tables with it when it is removed, and can do that only while it is on. `byp remove` looks into
-  the database afterwards and names what stayed. It also saved the database before: `byp undo --with-database` brings all back.
-- `byp` needs memory for the whole database while it copies it.
-- Restore points are in `/var/lib/byteprint`, the newest ten you can go back to. Changes that failed push none of them out. Database copies hold private data: keep
+- The panel deletes an extension's settings and the files uploaded in them when it is removed. `blx` keeps both,
+  with a copy of the database. `blx undo <name> --with-database` brings them back.
+- An extension should take its tables with it when it is removed, and can do that only while it is on. `blx remove` looks into
+  the database afterwards and names what stayed. It also saved the database before: `blx undo --with-database` brings all back.
+- `blx` needs memory for the whole database while it copies it.
+- Restore points are in `/var/lib/bloxent`, or in `/var/lib/byteprint` when `byp` was there before, the newest ten you can go back to. Changes that failed push none of them out. Database copies hold private data: keep
   them private.
 - The design check reads the style files in the package. Styles added by a script are not seen.
-- Take byp out: `curl -fsSL https://github.com/byteprinthq/byteprint/releases/latest/download/install.sh | sh -s -- --remove`. Your panel stays as it is.
+- Take blx out: `curl -fsSL https://github.com/bloxent/bloxent/releases/latest/download/install.sh | sh -s -- --remove`. Your panel stays as it is.

@@ -1,15 +1,15 @@
-"""Takes every part of the panel into one theme and checks that it still builds. Usage: python parts.py <byp> <new folder>"""
+"""Takes every part of the panel into one theme and checks that it still builds. Usage: python parts.py <blx> <new folder>"""
 import json
 import pathlib
 import subprocess
 import sys
 
-byp, folder = sys.argv[1], pathlib.Path(sys.argv[2])
+blx, folder = sys.argv[1], pathlib.Path(sys.argv[2])
 names = [p["name"] for p in json.loads((pathlib.Path(__file__).parent.parent / "kit/parts.json").read_text(encoding="utf-8"))["parts"]]
 
 
 def run(where, *words):
-    done = subprocess.run([byp, *words, "--json"], cwd=where, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run([blx, *words, "--json"], cwd=where, capture_output=True, text=True, encoding="utf-8")
     return json.loads(done.stdout)
 
 

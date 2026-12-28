@@ -15,7 +15,7 @@ use Pterodactyl\Services\Extensions\ExtensionRepository;
  * and a note says why, so the next page opens. Its settings and data stay.
  *
  * Limits: extensions load by the alphabet, after the ones they need. One that stops PHP while an earlier one than "byteprint" starts is not
- * seen from here; `byp doctor --find` finds it from outside.
+ * seen from here; `blx doctor --find` finds it from outside.
  */
 class Guard
 {
@@ -32,7 +32,7 @@ class Guard
                 try {
                     self::when(static fn () => self::ended($app, $end['message'], $end['file']));
                 } catch (\Throwable $e) {
-                    error_log('[byteprint] '.$e->getMessage());
+                    error_log('[bloxent] '.$e->getMessage());
                 }
             }
         });

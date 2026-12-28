@@ -4,20 +4,20 @@ At the end you have **Server Notes**: people write notes on a page of their serv
 are kept, and old ones are deleted by themselves. You get a table, an API, a server page, an admin page and a command, and
 one file to share. You need Node 22.12 or newer (or Docker) and a panel to try things on.
 
-No panel yet? `byp lab` starts a practice panel on your machine. It needs Docker. Add `--lab` to the commands
-below, for example `byp build --lab`. Never learn on the panel your customers use.
+No panel yet? `blx lab` starts a practice panel on your machine. It needs Docker. Add `--lab` to the commands
+below, for example `blx build --lab`. Never learn on the panel your customers use.
 
 ## 1. Start
 
 ```sh
-byp init server-notes --template barebones
+blx init server-notes --template barebones
 cd server-notes
-byp build
+blx build
 ```
 
 The extension is on your panel. Open **Admin, Server Notes**: it says that there is nothing to show yet.
 
-`byp build` installs it once. `byp dev` does the same after every save, until you press Ctrl and C. Use the one you like better;
+`blx build` installs it once. `blx dev` does the same after every save, until you press Ctrl and C. Use the one you like better;
 after each step below comes one or the other.
 
 ## 2. A table
@@ -57,7 +57,7 @@ return new class extends Migration {
 ```
 
 ```sh
-byp build
+blx build
 ```
 
 A migration runs once. To change the table later, add another file with a later date.
@@ -117,10 +117,10 @@ class NotesController
 ```
 
 ```sh
-byp build
+blx build
 ```
 
-`{appcontext}` is the namespace of your classes; Byteprint fills it in. The addresses begin with
+`{appcontext}` is the namespace of your classes; Bloxent fills it in. The addresses begin with
 `/api/client/servers/{server}/extensions/server-notes`. The panel has already checked that the person may see this server.
 
 ## 4. A page for every server
@@ -184,7 +184,7 @@ export default function Notes() {
 ```
 
 ```sh
-byp build
+blx build
 ```
 
 Open a server: **Notes** is in its menu. Write one. The parts from `@pterodactyl/sdk` look like the rest of the panel
@@ -231,7 +231,7 @@ use Illuminate\Support\Facades\DB;
 
 class PageController
 {
-    public function __construct(private Library $byteprint)
+    public function __construct(private Library $bloxent)
     {
     }
 
@@ -239,15 +239,15 @@ class PageController
     {
         return view('ext-{identifier}::admin.index', [
             'count' => DB::table('server_notes')->count(),
-            'days' => $this->byteprint->dbGet('{identifier}', 'days', 90),
+            'days' => $this->bloxent->dbGet('{identifier}', 'days', 90),
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate(['days' => ['required', 'integer', 'between:1,3650']]);
-        $this->byteprint->dbSet('{identifier}', 'days', (int) $data['days']);
-        $this->byteprint->alert('success', 'Saved.');
+        $this->bloxent->dbSet('{identifier}', 'days', (int) $data['days']);
+        $this->bloxent->alert('success', 'Saved.');
 
         return redirect()->route('extensions.{identifier}.admin.page');
     }
@@ -255,10 +255,10 @@ class PageController
 ```
 
 ```sh
-byp build
+blx build
 ```
 
-`$byteprint` remembers values for you, see [the library](library.md).
+`$bloxent` remembers values for you, see [the library](library.md).
 
 ## 6. Something that runs by itself
 
@@ -282,13 +282,13 @@ And `console/tidy.php`:
 
 use Illuminate\Support\Facades\DB;
 
-$days = (int) $byteprint->dbGet('{identifier}', 'days', 90);
+$days = (int) $bloxent->dbGet('{identifier}', 'days', 90);
 $gone = DB::table('server_notes')->where('created_at', '<', now()->subDays($days))->delete();
 $this->info("Deleted: {$gone}");
 ```
 
 ```sh
-byp build
+blx build
 ```
 
 The panel runs it every day. To try it now, run `php artisan server-notes:tidy` in the panel's folder, or with Docker
@@ -299,22 +299,22 @@ The panel runs it every day. To try it now, run `php artisan server-notes:tidy` 
 In `conf.yml`, say under `description` what it does and under `author` who you are. Then:
 
 ```sh
-byp validate
-byp package
+blx validate
+blx package
 ```
 
-`validate` runs the checks an install runs, and lets PHP read every file. `package` makes `server-notes-1.0.0.byp`, the file you give to others. They put it on their panel with:
+`validate` runs the checks an install runs, and lets PHP read every file. `package` makes `server-notes-1.0.0.blx`, the file you give to others. They put it on their panel with:
 
 ```sh
-byp install server-notes-1.0.0.byp
+blx install server-notes-1.0.0.blx
 ```
 
-For the next version, change `version` in `conf.yml` and run `byp package` again.
+For the next version, change `version` in `conf.yml` and run `blx package` again.
 
 ## Go on
 
 - [Everything conf.yml can do](conf.md)
 - [Recipes](recipes.md): first data, files, clean-up on removal
-- `byp init --ci` adds a GitHub workflow that checks and packs your extension after every push
-- `byp parts places` lists all places on the panel where you can add something
+- `blx init --ci` adds a GitHub workflow that checks and packs your extension after every push
+- `blx parts places` lists all places on the panel where you can add something
 - [Build a theme](themes.md)

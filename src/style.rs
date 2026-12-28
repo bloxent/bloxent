@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(found.unprefixed, ["body .card"]);
     }
 
-    // The same cases as in Byteprint's own check of its extensions, measured in Chrome.
+    // The same cases as in Bloxent's own check of its extensions, measured in Chrome.
     #[test]
     fn wide_rules_after_has_are_found() {
         for slow in ["[role='dialog']:has(.a) > *{color:red}", ".a .b:not(:has(bdi))::first-letter{color:red}", ".a:is(body:has(.c) *){color:red}", "x:is(.p, y:has(.c)) b{color:red}", ".d:has(.x){ b{color:red} }", ".d{ &:has(.x) b{color:red} }", "@media (width>1px){@layer a{.d:has(.x) b{color:red}}}", "body:has(.x) :is(.a, b){color:red}", ".g:has(.y) .h *{color:red}"] {

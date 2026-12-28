@@ -30,7 +30,7 @@ export default function One({ id, part, extensions, themes, notes, shelf, refres
     const listed = shelf?.extensions.find((other) => other.id === id);
     const back = h(Go, { to: one ? {} : { tab: 'more' }, className: 'byp-back' }, h(Icon, { name: 'chevron-left' }), t(one ? 'all' : 'tab_more'));
     if (!one && listed?.file) return h(Coming, { one: listed, back, refresh });
-    if (!one) return h('div', { className: 'byp-stack' }, back, h('div', { className: 'byp-empty' }, h('p', {}, t('notHere')), h(Command, { text: `sudo byp install ${id}` })));
+    if (!one) return h('div', { className: 'byp-stack' }, back, h('div', { className: 'byp-empty' }, h('p', {}, t('notHere')), h(Command, { text: `sudo blx install ${id}` })));
 
     const name = nameOf(one);
     const [tone, state] = stateOf(one, notes);

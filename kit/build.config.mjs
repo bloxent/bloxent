@@ -1,4 +1,4 @@
-// Written by byp. It is replaced on every build, so change nothing here.
+// Written by blx. It is replaced on every build, so change nothing here.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -76,7 +76,7 @@ const styles = () => ({
             // The styles set out together with the page that needs them, not after it.
             entry.code = entry.code.replace(list, () => JSON.stringify(now)).replace(/^\}\)\)\);\n/m, () => `})));${pairs.filter(([, few]) => !few).map(([all]) => `{const mark=document.createElement('meta');mark.name=new URL(${JSON.stringify(all)},import.meta.url).href;document.head.append(mark)}`).join('')}const bypStyles=()=>{${bring}};\n`)
                 .replace(/\bimport\((["'`])\.\/([^"'`]+)\1\)/g, (all, _quote, file) => late.some((one) => one.fileName === file) ? `(bypStyles(),${all})` : all);
-            if (!entry.code.includes('const bypStyles=')) this.error('byp could not put the styles in place.');
+            if (!entry.code.includes('const bypStyles=')) this.error('blx could not put the styles in place.');
             for (const chunk of late) {
                 chunk.code = `await ${bring};\n${chunk.code}`;
                 const map = bundle[`${chunk.fileName}.map`];

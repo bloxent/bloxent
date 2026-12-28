@@ -60,13 +60,13 @@ impl Look {
 
     pub fn healthy(&self) -> Result<(), String> {
         if self.state.crashed || matches!(self.web, Web::Broken(_)) {
-            return Err(if self.state.closed { "The panel is in maintenance mode, so byp could not see whether a change works. Nothing was changed. Open it first: byp doctor --fix" } else { "The panel is already down, so nothing was changed. Start with byp doctor." }.into());
+            return Err(if self.state.closed { "The panel is in maintenance mode, so blx could not see whether a change works. Nothing was changed. Open it first: blx doctor --fix" } else { "The panel is already down, so nothing was changed. Start with blx doctor." }.into());
         }
         Ok(())
     }
 
     /// What got worse since `self`, in plain words. `own` are the extensions the change was about. People go on working while
-    /// byp does: what a request of theirs ran into in another extension is only told, not counted.
+    /// blx does: what a request of theirs ran into in another extension is only told, not counted.
     pub fn compare(&self, panel: &Panel, ui: &mut Ui, own: &[&str]) -> Result<(State, Option<String>), String> {
         let mut after = Look::new(panel)?;
         // It opened before. No answer now can be a moment of bad luck, twice it is not.
@@ -153,9 +153,9 @@ pub fn look_at(panel: &Panel, ui: &Ui) -> Result<Look, String> {
 
 fn need<'a>(state: &'a State, id: &str) -> Result<&'a crate::panel::Installed, String> {
     if !package::valid_id(id) {
-        return Err("That is not an extension name. See byp list.".into());
+        return Err("That is not an extension name. See blx list.".into());
     }
-    state.extensions.get(id).ok_or_else(|| format!("{id} is not installed. See byp list."))
+    state.extensions.get(id).ok_or_else(|| format!("{id} is not installed. See blx list."))
 }
 
 /// Extensions that are on and need `id`.
@@ -169,15 +169,15 @@ pub fn info(panel: &Panel, ui: &Ui) -> Done {
     let off = look.state.extensions.len() - on;
     let errors = look.state.extensions.values().filter(|e| e.enabled && !e.error.is_empty()).count() + look.state.invalid.len();
     let health = if look.state.crashed || matches!(look.web, Web::Broken(_)) {
-        format!("{} the panel is down, run byp doctor", ui.dot(&Dot::Bad))
+        format!("{} the panel is down, run blx doctor", ui.dot(&Dot::Bad))
     } else if errors > 0 {
-        format!("{} {}, run byp doctor", ui.dot(&Dot::Care), count(errors, "problem"))
+        format!("{} {}, run blx doctor", ui.dot(&Dot::Care), count(errors, "problem"))
     } else {
         format!("{} all good", ui.dot(&Dot::Good))
     };
     let row = |k: &str, v: &str| format!("{} {v}", ui.soft(&format!("{k:<10}")));
     ui.logo(&[
-        format!("{} {}", ui.bold("Byteprint"), ui.soft("by Zrzur")),
+        format!("{} {}", ui.bold("Bloxent"), ui.soft("by Zrzur")),
         row("Version", env!("CARGO_PKG_VERSION")),
         row("Panel", &look.state.version),
         row("Place", &panel.place_text()),
@@ -220,7 +220,7 @@ pub fn debug(panel: &Panel, ui: &Ui, lines: &str) -> Done {
         ui.line("The panel has written nothing down.");
     }
     let all: Vec<String> = text.lines().map(package::plain).collect();
-    all.iter().for_each(|line| ui.line(line));
+    all.iter().for_each(|line| ui.raw(line));
     if !all.is_empty() {
         ui.line(&ui.soft("Read it before you share it: it can hold names, addresses and paths."));
     }
@@ -231,7 +231,7 @@ pub fn list(panel: &Panel, store: &Store, ui: &Ui) -> Done {
     let state = panel.state()?;
     let cut: BTreeMap<String, u32> = store.stopped(panel).iter().flat_map(|p| p.changes.iter().filter(|c| !c.done).map(|c| (c.id.clone(), p.number))).collect();
     if state.extensions.is_empty() && state.invalid.is_empty() {
-        ui.line(&format!("No extensions yet. Add one with {}.", ui.cmd("byp install <file>")));
+        ui.line(&format!("No extensions yet. Add one with {}.", ui.cmd("blx install <file>")));
     } else {
         let skipped = skipped(panel, &state);
         let wide = state.extensions.keys().chain(state.invalid.keys()).map(String::len).max().unwrap_or(0).max(9);
@@ -245,16 +245,16 @@ pub fn list(panel: &Panel, store: &Store, ui: &Ui) -> Done {
                 (true, false) => (Dot::Care, format!("on. Something in it failed once: {}", e.error)),
             };
             let (dot, word) = if cut.contains_key(id) { (Dot::Care, format!("{word}, but its last change was cut off")) } else { (dot, word) };
-            let word = if e.unread { format!("{word}, but its extension.json cannot be read by byp") } else { word };
-            ui.line(&format!("{} {}  {}  {word}", ui.dot(&dot), ui.bold(&format!("{id:<wide$}")), ui.soft(&format!("{:<version$}", e.manifest.version))));
+            let word = if e.unread { format!("{word}, but its extension.json cannot be read by blx") } else { word };
+            ui.line(&format!("{} {}  {}  {word}", ui.dot(&dot), ui.bold(&format!("{:<wide$}", crate::names::short(id))), ui.soft(&format!("{:<version$}", e.manifest.version))));
         }
         for (id, error) in &state.invalid {
-            ui.line(&format!("{} {}  {:<version$}  cannot be read: {error}", ui.dot(&Dot::Bad), ui.bold(&format!("{id:<wide$}")), ""));
+            ui.line(&format!("{} {}  {:<version$}  cannot be read: {error}", ui.dot(&Dot::Bad), ui.bold(&format!("{:<wide$}", crate::names::short(id))), ""));
         }
     }
     if !cut.is_empty() {
         ui.line("");
-        ui.line(&format!("What was cut off goes back to before with {}", ui.cmd("byp undo --cut-off")));
+        ui.line(&format!("What was cut off goes back to before with {}", ui.cmd("blx undo --cut-off")));
     }
     let rows: Vec<Value> = state.extensions.iter().map(|(id, e)| json!({"id": id, "name": e.manifest.name, "version": e.manifest.version, "on": e.enabled, "error": e.error, "readable": !e.unread, "cut_off": cut.get(id)})).collect();
     Ok(json!({"extensions": rows, "unreadable": state.invalid}))
@@ -305,7 +305,7 @@ pub fn inspect(ui: &mut Ui, package: &Package, allow_design: bool) -> Result<(),
     }
     let brings = |f: &(&String, &Vec<u8>)| f.0.ends_with(".js") && String::from_utf8_lossy(f.1).contains(".css");
     if !package.manifest.is_theme() && package.files.contains_key("dist/client.css") && !package.files.iter().any(|f| brings(&f)) {
-        ui.step(Dot::Care, "Styles", "dist/client.css is never loaded, the panel does not do that by itself; https://github.com/byteprinthq/byteprint/blob/main/docs/developers.md#showing-something has the four lines");
+        ui.step(Dot::Care, "Styles", "dist/client.css is never loaded, the panel does not do that by itself; https://github.com/bloxent/bloxent/blob/main/docs/developers.md#showing-something has the four lines");
     }
     let missing = package.missing_modules();
     if !missing.is_empty() {
@@ -327,7 +327,7 @@ pub fn careful(ui: &mut Ui, package: &Package, names: &conf::Names) -> Result<Ve
         php::Seen::Fine(version, left) if left.is_empty() => ui.step(Dot::Good, "PHP", &format!("{version} reads every file")),
         php::Seen::Fine(version, left) => ui.step(Dot::Care, "PHP", &format!("{version} gave up on {}, mostly because it is too large. It was not checked", left.iter().take(3).map(|file| names.one(file)).collect::<Vec<_>>().join(", "))),
         php::Seen::Slips(bad) => wrong.splice(0..0, bad.iter().map(|(file, line, why)| format!("{}, line {line}: {}", names.one(file), why.trim_end_matches('.')))).for_each(drop),
-        php::Seen::Nobody => ui.step(Dot::Care, "PHP", &format!("the PHP files were not checked: this machine has no PHP {} or newer and no panel in Docker. byp lab brings one, and then a slip is found here", php::wanted(need))),
+        php::Seen::Nobody => ui.step(Dot::Care, "PHP", &format!("the PHP files were not checked: this machine has no PHP {} or newer and no panel in Docker. blx lab brings one, and then a slip is found here", php::wanted(need))),
     }
     if wrong.is_empty() {
         return Ok(found.hints.iter().map(|one| names.text(one)).collect());
@@ -352,7 +352,7 @@ pub fn validate(ui: &mut Ui, path: &str, names: &conf::Names) -> Done {
         let few: Vec<String> = all.iter().take(3).map(|s| package::plain(&s.chars().take(160).collect::<String>())).collect();
         format!("{}{}", few.join(", "), if all.len() > 3 { format!(" and {} more", all.len() - 3) } else { String::new() })
     };
-    let way = format!("Let the part inside mark what is around it with data-{}, and ask for that: https://github.com/byteprinthq/byteprint/blob/main/docs/developers.md#styles-that-keep-the-panel-fast", package.manifest.id);
+    let way = format!("Let the part inside mark what is around it with data-{}, and ask for that: https://github.com/bloxent/bloxent/blob/main/docs/developers.md#styles-that-keep-the-panel-fast", package.manifest.id);
     let styles = package::styles(&package.files);
     if !styles.gates.is_empty() {
         return Err(format!("These styles make every page of the panel slow, because they begin with :has(...) on something every page has: {}. {way}.", some(&styles.gates)));
@@ -561,7 +561,7 @@ fn apply(panel: &Panel, store: &mut Store, ui: &mut Ui, point: &mut Point, look:
     ui.busy("Making sure the panel runs");
     let (state, worse) = match look.compare(panel, ui, &[&id]) {
         Ok(seen) => seen,
-        // The first extension on a panel whose list byp cannot read. Without the list the panel's own two commands have to do.
+        // The first extension on a panel whose list blx cannot read. Without the list the panel's own two commands have to do.
         Err(why) if change.before.is_none() && look.state.extensions.is_empty() => {
             let _ = panel.expect(&["p:extension:disable", &id], false);
             panel.expect(&["p:extension:remove", &id], false).map_err(|e| format!("{why} But {id} could not be taken out again: {e}"))?;
@@ -578,7 +578,7 @@ fn apply(panel: &Panel, store: &mut Store, ui: &mut Ui, point: &mut Point, look:
         let (_, still) = look.compare(panel, ui, &[&id])?;
         return match still {
             None => Ok(Outcome::Reverted(why)),
-            Some(still) => Err(format!("{why}. Going back did not fix it: {still}. See byp doctor.")),
+            Some(still) => Err(format!("{why}. Going back did not fix it: {still}. See blx doctor.")),
         };
     }
     store.memory.prints.insert(id, content_hash(&package.files));
@@ -593,7 +593,7 @@ pub fn save_database(panel: &Panel, store: &Store, point: &mut Point) -> Result<
 }
 
 fn ways_out(id: &str) -> String {
-    format!("Repair it: byp install <file>. Take it out, with a copy: byp remove {id}")
+    format!("Repair it: blx install <file>. Take it out, with a copy: blx remove {id}")
 }
 
 /// Adds what the packages need and puts everything in the order it has to be installed.
@@ -612,7 +612,7 @@ fn complete(state: &State, list: Option<&Directory>, mut all: Vec<Package>, own:
             }
             match state.extensions.get(&id) {
                 Some(e) if e.enabled => {}
-                Some(_) => return Err(format!("{name} needs {id}, which is off. Turn it on with byp on {id}.")),
+                Some(_) => return Err(format!("{name} needs {id}, which is off. Turn it on with blx on {id}.")),
                 None if state.invalid.contains_key(&id) => return Err(format!("{name} needs {id}, and the panel cannot read that one. {}", ways_out(&id))),
                 None => match list.filter(|l| !l.versions(&id).is_empty()) {
                     Some(list) => all.push(listed(list, list.need(&id).map_err(|why| format!("{name} needs {id}. {why}"))?, &id)?),
@@ -680,7 +680,7 @@ fn install_all(panel: &Panel, store: &mut Store, ui: &mut Ui, mut look: Look, ta
             } else if point.result == "failed" {
                 why
             } else {
-                format!("{why} What was begun goes back with: byp undo")
+                format!("{why} What was begun goes back with: blx undo")
             }
         })?;
         match outcome {
@@ -724,21 +724,21 @@ fn install_all(panel: &Panel, store: &mut Store, ui: &mut Ui, mut look: Look, ta
 fn what_helps(why: &str, id: &str) -> String {
     let Some((_, wants)) = why.split_once("\" requires ") else { return String::new() };
     if wants.starts_with("panel ") || wants.starts_with("sdk ") {
-        format!(" It was made for another version of the panel. Take a version that fits this one, see byp show {id}, or change the panel first: byp ready <version> says what works there.")
+        format!(" It was made for another version of the panel. Take a version that fits this one, see blx show {id}, or change the panel first: blx ready <version> says what works there.")
     } else if wants.starts_with("php ") {
         " PHP belongs to the machine of the panel; in Docker it comes with the panel's image.".into()
     } else if let Some(other) = wants.strip_prefix("enabled extension \"").and_then(|w| w.split('"').next()).filter(|o| package::valid_id(o)) {
-        format!(" Bring that one first: byp install {other}, or byp update {other} if it is there and older.")
+        format!(" Bring that one first: blx install {other}, or blx update {other} if it is there and older.")
     } else {
         String::new()
     }
 }
 
-/// Whether somebody wrote a path and not a name: ./x, /x, C:\x, or a package with its ending. byp often runs as root, so a folder that
+/// Whether somebody wrote a path and not a name: ./x, /x, C:\x, or a package with its ending. blx often runs as root, so a folder that
 /// only happens to lie here under the name of an extension is never taken for it.
 pub fn is_path(what: &str) -> bool {
     let small = what.to_lowercase();
-    what.contains(['/', '\\']) || matches!(what, "." | "..") || what.as_bytes().get(1) == Some(&b':') || [".byp", ".pteroext", ".blueprint"].iter().any(|end| small.ends_with(end))
+    what.contains(['/', '\\']) || matches!(what, "." | "..") || what.as_bytes().get(1) == Some(&b':') || [".blx", ".byp", ".pteroext", ".blueprint"].iter().any(|end| small.ends_with(end))
 }
 
 /// The package behind a link, a path or a name, and its project on GitHub.
@@ -752,7 +752,7 @@ fn wanted(store: &Store, ui: &mut Ui, what: &str, kind: &str, options: &Options)
     }
     let shown = package::plain(what);
     if Path::new(what).exists() {
-        ui.step(Dot::Care, "Here", &format!("something called {shown} lies in this folder too. byp takes the one from the extension list; to mean yours, write ./{shown}"));
+        ui.step(Dot::Care, "Here", &format!("something called {shown} lies in this folder too. blx takes the one from the extension list; to mean yours, write ./{shown}"));
     }
     if !package::valid_id(what) {
         return Err(nothing());
@@ -767,10 +767,10 @@ fn wanted(store: &Store, ui: &mut Ui, what: &str, kind: &str, options: &Options)
 
 pub fn install(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options: &Options) -> Done {
     if what.ends_with(".blueprint") {
-        return Err(format!("This is an extension for v1. Bring it to v2 first: byp convert {}", package::plain(what)));
+        return Err(format!("This is an extension for v1. Bring it to v2 first: blx convert {}", package::plain(what)));
     }
-    if is_path(what) && !github::is(what) && conf::is(Path::new(what)) && !what.contains(conf::MADE) {
-        return Err("This folder has to be built first: byp dev, or byp build for once.".into());
+    if is_path(what) && !github::is(what) && conf::is(Path::new(what)) && !conf::MADE.iter().any(|made| what.contains(made)) {
+        return Err("This folder has to be built first: blx dev, or blx build for once.".into());
     }
     let (package, origin) = wanted(store, ui, what, "extension", options)?;
     install_package(panel, store, ui, package, origin.as_ref().map_or(Source::Plain, Source::GitHub), options)
@@ -779,17 +779,19 @@ pub fn install(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, option
 /// Where a package comes from, as far as it matters for who is trusted.
 #[derive(Clone, Copy)]
 pub enum Source<'a> {
-    /// The section of byp itself, or what a developer is working on.
+    /// The section of blx itself, or what a developer is working on.
     Own,
     /// A file, or the extension list of the owner.
     Plain,
+    /// The list, with a file from the releases of the very project the extension came from.
+    Same,
     GitHub(&'a Origin),
 }
 
 impl Source<'_> {
     fn notes(self, id: &str) -> Origins {
         match self {
-            Source::Own => Origins::new(),
+            Source::Own | Source::Same => Origins::new(),
             Source::Plain => Origins::from([(id.to_string(), None)]),
             Source::GitHub(origin) => Origins::from([(id.to_string(), Some(origin.clone()))]),
         }
@@ -814,7 +816,7 @@ fn agree_to_source(ui: &mut Ui, store: &Store, state: &State, m: Option<&package
             }
             return Ok(());
         }
-        (None, Source::Plain) => match others {
+        (None, Source::Plain) | (_, Source::Same) => match others {
             Some(why) => why,
             None => return Ok(()),
         },
@@ -887,18 +889,18 @@ pub fn install_package(panel: &Panel, store: &mut Store, ui: &mut Ui, package: P
     }
     let batch = install_all(panel, store, ui, look, &Task { command: &format!("install {}", m.id), packages: &packages, from: source.notes(&m.id), whole: true, off: BTreeSet::new() })?;
     if !batch.failed.is_empty() {
-        let extra = if batch.database { format!(" It may have left tables behind; byp undo {} --with-database clears them.", m.id) } else { String::new() };
+        let extra = if batch.database { format!(" It may have left tables behind; blx undo {} --with-database clears them.", m.id) } else { String::new() };
         return Err(format!("{} was not installed. Your panel is as it was before.{extra}", m.name));
     }
     ui.line("");
     ui.line(&ui.bold(&format!("{} is ready.", m.name)));
     if m.id == crate::admin::ID {
-        ui.line("Open it in your panel: Admin, Byteprint.");
+        ui.line("Open it in your panel: Admin, Bloxent.");
     }
     if m.is_theme() {
-        ui.line(&format!("Show it to everyone: {}", ui.cmd(&format!("byp theme {}", m.id))));
+        ui.line(&format!("Show it to everyone: {}", ui.cmd(&format!("blx theme {}", m.id))));
     }
-    ui.line(&format!("Changed your mind? {}", ui.cmd(&format!("byp undo {}", m.id))));
+    ui.line(&format!("Changed your mind? {}", ui.cmd(&format!("blx undo {}", m.id))));
     ui.line(&ui.soft("Extensions can read everything your panel can. Keep only the ones you trust."));
     Ok(json!({"id": m.id, "version": m.version, "previous": old, "installed": batch.done, "changed": true}))
 }
@@ -912,7 +914,7 @@ fn list_for_warnings(ui: &mut Ui, options: &Options) -> Option<Directory> {
     list.ok()
 }
 
-/// Used by `byp dev` after the first install: same checks and same way back, without a new restore point.
+/// Used by `blx dev` after the first install: same checks and same way back, without a new restore point.
 pub fn reload(panel: &Panel, store: &mut Store, ui: &mut Ui, package: &Package) -> Done {
     inspect(ui, package, false)?;
     let id = package.manifest.id.as_str();
@@ -952,7 +954,7 @@ fn withdrawn(list: &Directory, state: &State) -> Vec<Withdrawn> {
         let version = &e.manifest.version;
         let reason = list.withdrawn(id, version)?.to_string();
         let update = list.get(id).is_some_and(|n| newer(&n.version, version));
-        Some(Withdrawn { id: id.clone(), version: version.clone(), reason, update, command: format!("byp {} {id}", if update { "update" } else { "off" }) })
+        Some(Withdrawn { id: id.clone(), version: version.clone(), reason, update, command: format!("blx {} {id}", if update { "update" } else { "off" }) })
     }).collect()
 }
 
@@ -1038,7 +1040,7 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
             ui.line(&format!("  {}", ui.soft(&format!("New in {}", e.version))));
             notes.iter().take(8).for_each(|l| ui.line(&format!("    {l}")));
             if notes.len() > 8 {
-                ui.line(&format!("    {} {}", ui.soft("All of it:"), ui.cmd(&format!("byp show {id}"))));
+                ui.line(&format!("    {} {}", ui.soft("All of it:"), ui.cmd(&format!("blx show {id}"))));
             }
         }
     }
@@ -1073,7 +1075,8 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
                 return Err("the new version repaints the whole panel".to_string());
             }
             if !now_at.contains_key(id) {
-                agree_to_source(ui, store, &look.state, Some(&p.manifest), id, Source::Plain, options)?;
+                let same = store.memory.projects.get(id).is_some_and(|was| entry.is_from(&was.project));
+                agree_to_source(ui, store, &look.state, Some(&p.manifest), id, if same { Source::Same } else { Source::Plain }, options)?;
             }
             // Each one brings its own needs, so one that cannot be met holds back nobody else.
             complete(&look.state, Some(&list), vec![p], false)
@@ -1121,11 +1124,11 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
         return Err(format!("{} updated, {} kept on the old version. Your panel is running.", updated.len(), failed.len()));
     }
     finish(ui);
-    ui.line(&format!("Changed your mind? {}", ui.cmd("byp undo")));
+    ui.line(&format!("Changed your mind? {}", ui.cmd("blx undo")));
     Ok(json!({"updated": updated, "withdrawn": gone_data}))
 }
 
-/// A setup written by `byp kit save`.
+/// A setup written by `blx kit save`.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct KitFile {
     format: u32,
@@ -1147,7 +1150,7 @@ pub fn kits(ui: &Ui, options: &Options) -> Done {
     for kit in &list.kits {
         ui.line(&format!("{}  {}", ui.bold(&kit.name), ui.soft(&kit.description)));
         ui.line(&format!("  {}", kit.extensions.join(", ")));
-        ui.line(&format!("  {}", ui.cmd(&format!("byp kit {}", kit.id))));
+        ui.line(&format!("  {}", ui.cmd(&format!("blx kit {}", kit.id))));
     }
     Ok(json!({"kits": list.kits.iter().map(|k| json!({"id": k.id, "name": k.name, "extensions": k.extensions})).collect::<Vec<_>>()}))
 }
@@ -1174,7 +1177,7 @@ pub fn kit_save(panel: &Panel, ui: &mut Ui, path: &str, options: &Options) -> Do
         }
     }
     ui.line(&ui.soft("It holds names and versions only: no settings, passwords or data."));
-    ui.line(&format!("On the next panel: {}", ui.cmd(&format!("byp kit {again}"))));
+    ui.line(&format!("On the next panel: {}", ui.cmd(&format!("blx kit {again}"))));
     Ok(json!({"file": path, "extensions": kit.extensions.len()}))
 }
 
@@ -1186,19 +1189,19 @@ pub fn kit(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options: &
     let by_path = is_path(what) || what.to_lowercase().ends_with(".json");
     if !by_path && Path::new(what).exists() {
         let shown = package::plain(what);
-        ui.step(Dot::Care, "Here", &format!("something called {shown} lies in this folder too. byp takes the kit from the extension list; to mean yours, write ./{shown}"));
+        ui.step(Dot::Care, "Here", &format!("something called {shown} lies in this folder too. blx takes the kit from the extension list; to mean yours, write ./{shown}"));
     }
     let (name, ids) = if by_path {
         let bytes = std::fs::read(what).map_err(|e| format!("{what} cannot be read: {e}."))?;
         // The number first: a later format may look different in everything else.
         if package::is_later(&bytes) {
-            return Err("This kit was made with a newer byp. Yours is brought up to date with: byp self-update".into());
+            return Err("This kit was made with a newer blx. Yours is brought up to date with: blx self-update".into());
         }
         let file: KitFile = serde_json::from_slice(&bytes).ok().filter(|file: &KitFile| file.format == 1).ok_or_else(|| format!("{what} is not a kit file."))?;
         (package::plain(&file.kit), file.extensions.into_iter().map(|e| e.id).collect::<Vec<_>>())
     } else {
         let list = list.as_ref().map_err(Clone::clone)?;
-        let kit = list.kits.iter().find(|k| k.id == what).ok_or_else(|| format!("There is no kit called {}. See byp kit.", package::plain(what)))?;
+        let kit = list.kits.iter().find(|k| k.id == what).ok_or_else(|| format!("There is no kit called {}. See blx kit.", package::plain(what)))?;
         (kit.name.clone(), kit.extensions.clone())
     };
     let look = look_at(panel, ui)?;
@@ -1214,7 +1217,7 @@ pub fn kit(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options: &
         }
         match look.state.extensions.get(id) {
             Some(e) if e.enabled => ui.step(Dot::Off, "Have", &format!("{} {}", e.manifest.name, e.manifest.version)),
-            Some(_) => return Err(format!("{id} is installed but off. Turn it on first: byp on {id}")),
+            Some(_) => return Err(format!("{id} is installed but off. Turn it on first: blx on {id}")),
             None if look.state.invalid.contains_key(id) => return Err(format!("{id} lies in the panel, but the panel cannot read it. Nothing was changed. {}", ways_out(id))),
             None => {
                 let list = list.as_ref().map_err(Clone::clone)?;
@@ -1248,7 +1251,7 @@ pub fn kit(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options: &
     }
     ui.line("");
     ui.line(&ui.bold(&format!("{name} is ready.")));
-    ui.line(&format!("Changed your mind? {}", ui.cmd("byp undo")));
+    ui.line(&format!("Changed your mind? {}", ui.cmd("blx undo")));
     Ok(json!({"installed": batch.done}))
 }
 
@@ -1269,7 +1272,7 @@ pub fn ready(panel: &Panel, ui: &mut Ui, version: &str, options: &Options) -> Do
             let word = if e.manifest.requires.panel.is_none() { "does not say, so try it on a test panel" } else { "ready" };
             ui.step(if e.manifest.requires.panel.is_none() { Dot::Care } else { Dot::Good }, "Ready", &format!("{id}: {word}"));
         } else if let Some(new) = newest[n].filter(|_| fits[on.len() + n]) {
-            ui.step(Dot::Care, "Update", &format!("{id}: {} works with it, so run byp update {id} first", new.version));
+            ui.step(Dot::Care, "Update", &format!("{id}: {} works with it, so run blx update {id} first", new.version));
             waiting.push(json!({"id": id, "update_to": new.version}));
         } else {
             ui.step(Dot::Bad, "Not yet", &format!("{id}: made for {}", rules[n]));
@@ -1306,7 +1309,7 @@ pub fn turn(panel: &Panel, store: &mut Store, ui: &mut Ui, id: &str, on: bool, o
     } else {
         let users = dependents(&look.state, id);
         if !users.is_empty() {
-            return Err(format!("{} needs {name}, so {name} stays on. To turn it off anyway, start with: byp off {}", users.join(", "), users[0]));
+            return Err(format!("{} needs {name}, so {name} stays on. To turn it off anyway, start with: blx off {}", users.join(", "), users[0]));
         }
     }
     if options.dry_run {
@@ -1336,7 +1339,7 @@ pub fn turn(panel: &Panel, store: &mut Store, ui: &mut Ui, id: &str, on: bool, o
         ui.line(&format!("{} {name} is on.", ui.dot(&Dot::Good)));
     } else {
         ui.line(&format!("{} {name} is off. Its data is still here.", ui.dot(&Dot::Off)));
-        ui.line(&format!("  {} {}", ui.soft("Back on with"), ui.cmd(&format!("byp on {id}"))));
+        ui.line(&format!("  {} {}", ui.soft("Back on with"), ui.cmd(&format!("blx on {id}"))));
     }
     Ok(json!({"id": id, "changed": true, "on": on}))
 }
@@ -1369,7 +1372,7 @@ pub fn turn_all(panel: &Panel, store: &mut Store, ui: &mut Ui, on: bool, options
         order.reverse();
     }
     if order.is_empty() {
-        ui.line(if on { "Nothing to turn on. byp on --all brings back what byp off --all turned off." } else { "Every extension is already off." });
+        ui.line(if on { "Nothing to turn on. blx on --all brings back what blx off --all turned off." } else { "Every extension is already off." });
         return Ok(json!({"changed": []}));
     }
     if options.dry_run {
@@ -1421,7 +1424,7 @@ pub fn turn_all(panel: &Panel, store: &mut Store, ui: &mut Ui, on: bool, options
         ui.line(&format!("{} {} on again.", ui.dot(&Dot::Good), count(changed.len(), "extension")));
     } else {
         ui.line(&format!("{} Every extension is off. Your data is still here.", ui.dot(&Dot::Off)));
-        ui.line(&format!("  {} {}", ui.soft("Back on with"), ui.cmd("byp on --all")));
+        ui.line(&format!("  {} {}", ui.soft("Back on with"), ui.cmd("blx on --all")));
     }
     Ok(json!({"changed": changed}))
 }
@@ -1443,7 +1446,7 @@ pub fn remove(panel: &Panel, store: &mut Store, ui: &mut Ui, id: &str, options: 
     if ui.can_ask() && !options.yes {
         let settings = panel.rows(id).map_or("its settings".into(), |rows| count(Rows::read(&rows).settings.len(), "setting"));
         ui.line(&ui.bold(&format!("{name} goes, and for good with it: {settings} and {}.", count(panel.uploads(id), "uploaded file"))));
-        ui.line("byp keeps a copy, but those come back only together with the whole database as it is now.");
+        ui.line("blx keeps a copy, but those come back only together with the whole database as it is now.");
         if !ui.ask(&format!("Remove {name}?")) {
             return Err("Nothing was changed.".into());
         }
@@ -1481,14 +1484,14 @@ pub fn remove(panel: &Panel, store: &mut Store, ui: &mut Ui, id: &str, options: 
         Err(_) => ui.line(&format!("  It may have left these tables in the database: {}.", tables.join(", "))),
     }
     let left = left.unwrap_or(tables);
-    // Only an extension that is on hears that it is being removed. byp does not turn it on for that: there was a reason to turn it off.
+    // Only an extension that is on hears that it is being removed. blx does not turn it on for that: there was a reason to turn it off.
     let missed = !look.state.extensions[id].enabled && cleans_up(&files);
     if missed {
         ui.line("  It was off, so its own clean-up did not run. If it runs without trouble, you can catch up:");
-        ui.line(&format!("  {}", ui.cmd(&format!("byp undo {id} && byp on {id} && byp remove {id}"))));
+        ui.line(&format!("  {}", ui.cmd(&format!("blx undo {id} && blx on {id} && blx remove {id}"))));
     }
-    ui.line(&format!("  {} {}", ui.soft("Bring it back with"), ui.cmd(&format!("byp undo {id}"))));
-    ui.line(&format!("  {} {}", ui.soft("Also its settings and uploads, but then the whole database goes back:"), ui.cmd(&format!("byp undo {id} --with-database"))));
+    ui.line(&format!("  {} {}", ui.soft("Bring it back with"), ui.cmd(&format!("blx undo {id}"))));
+    ui.line(&format!("  {} {}", ui.soft("Also its settings and uploads, but then the whole database goes back:"), ui.cmd(&format!("blx undo {id} --with-database"))));
     Ok(json!({"id": id, "changed": true, "tables": left, "clean_up_missed": missed}))
 }
 
@@ -1504,7 +1507,7 @@ fn remove_unreadable(panel: &Panel, store: &mut Store, ui: &mut Ui, look: &Look,
         return Err(format!("{} needs {id}. Remove or turn that off first.", users.join(", ")));
     }
     if ui.can_ask() && !options.yes {
-        ui.line(&ui.bold(&format!("{id} goes, with its settings and uploads. byp keeps a copy of all that lies there.")));
+        ui.line(&ui.bold(&format!("{id} goes, with its settings and uploads. blx keeps a copy of all that lies there.")));
         if !ui.ask(&format!("Remove {id}?")) {
             return Err("Nothing was changed.".into());
         }
@@ -1524,7 +1527,7 @@ fn remove_unreadable(panel: &Panel, store: &mut Store, ui: &mut Ui, look: &Look,
     store.save_memory()?;
     ui.line(&format!("{} {id} is removed, with its settings and uploads.", ui.dot(&Dot::Good)));
     ui.line("  Its own clean-up could not run, so tables it made may still be in the database.");
-    ui.line(&format!("  {} {}", ui.soft("Bring it back exactly as it lay there:"), ui.cmd(&format!("byp undo {id}"))));
+    ui.line(&format!("  {} {}", ui.soft("Bring it back exactly as it lay there:"), ui.cmd(&format!("blx undo {id}"))));
     Ok(json!({"id": id, "changed": true, "unreadable": true}))
 }
 
@@ -1590,13 +1593,13 @@ fn load_database(panel: &Panel, store: &mut Store, point: &Point, safety: Option
         store.whole(panel)?;
         panel.expect(&["cache:clear"], true)?;
         store.open_again(panel)?;
-        return Err(format!("{why} The database and the extensions are as they were a moment ago. To try again: byp undo {} --with-database", point.number));
+        return Err(format!("{why} The database and the extensions are as they were a moment ago. To try again: blx undo {} --with-database", point.number));
     }
     panel.expect(&["cache:clear"], true)?;
     store.open_again(panel)
 }
 
-/// Whether the panel is closed for visitors, and not by a byp that was cut off before it could open it again.
+/// Whether the panel is closed for visitors, and not by a blx that was cut off before it could open it again.
 pub fn closed_by_owner(panel: &Panel, store: &Store) -> bool {
     panel.closed() && !store.memory.closed
 }
@@ -1610,7 +1613,7 @@ pub fn enter(panel: &Panel, ui: &mut Ui, settles: bool) -> Result<Store, String>
         return Err(half.words());
     }
     if half.is_some() || !store.stopped_for_certain().is_empty() {
-        ui.busy("The panel still finishes what a byp that was cut off had told it");
+        ui.busy("The panel still finishes what a blx that was cut off had told it");
         panel.let_finish()?;
         panel.sweep();
         ui.quiet();
@@ -1621,24 +1624,24 @@ pub fn enter(panel: &Panel, ui: &mut Ui, settles: bool) -> Result<Store, String>
     if store.memory.closed {
         let shut = panel.closed();
         match store.open_again(panel) {
-            Ok(()) if shut => ui.step(Dot::Good, "Panel", "open again. byp had closed it for visitors and was cut off"),
+            Ok(()) if shut => ui.step(Dot::Good, "Panel", "open again. blx had closed it for visitors and was cut off"),
             Ok(()) => {}
-            Err(why) => ui.step(Dot::Bad, "Panel", &format!("still in maintenance mode. byp closed it and cannot open it yet: {}", why.trim_end_matches('.'))),
+            Err(why) => ui.step(Dot::Bad, "Panel", &format!("still in maintenance mode. blx closed it and cannot open it yet: {}", why.trim_end_matches('.'))),
         }
     }
     Ok(store)
 }
 
 /// What is not known without the notes.
-const NOTES: &str = "They say which extensions come from GitHub, what the files of each looked like, and what byp off --all paused. The restore points are not in them and stay";
+const NOTES: &str = "They say which extensions come from GitHub, what the files of each looked like, and what blx off --all paused. The restore points are not in them and stay";
 
 /// Notes that cannot be read stop every command that changes something. Only somebody's word starts new ones.
 pub fn readable(store: &mut Store, ui: &mut Ui) -> Result<(), String> {
     let Some(why) = store.unreadable.clone() else { return Ok(()) };
-    let words = format!("What byp noted about this panel cannot be read: {}, {}", store.notes().display(), ended(&why));
+    let words = format!("What blx noted about this panel cannot be read: {}, {}", store.notes().display(), ended(&why));
     if ui.can_ask() && !store::wants_new_notes() {
         ui.line(&words);
-        ui.line(&format!("{NOTES}. byp can start new ones and keep that file beside them."));
+        ui.line(&format!("{NOTES}. blx can start new ones and keep that file beside them."));
     }
     if !store::wants_new_notes() && !ui.ask("Go on without what is in it?") {
         return Err(format!("{words} Nothing was changed. {NOTES}. Put a good copy of that file back, or start new notes by adding --new-notes. The old file is kept then, under another name."));
@@ -1651,7 +1654,7 @@ pub fn readable(store: &mut Store, ui: &mut Ui) -> Result<(), String> {
 /// The same for a command that only looks.
 pub fn mention_unreadable(store: &Store, ui: &mut Ui) {
     if let Some(why) = &store.unreadable {
-        ui.step(Dot::Care, "Notes", &format!("what byp noted about this panel cannot be read, so something can be missing here: {}, {}", store.notes().display(), ended(why)));
+        ui.step(Dot::Care, "Notes", &format!("what blx noted about this panel cannot be read, so something can be missing here: {}, {}", store.notes().display(), ended(why)));
     }
 }
 
@@ -1670,7 +1673,7 @@ pub fn settle(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) 
         return Err("Nothing was changed. This takes the word of somebody who looked, so it is asked in a terminal only, and --yes does not answer it.".into());
     }
     ui.line("");
-    ui.line(&ui.bold("byp cannot see whether the database is whole. A table can be empty or missing: servers, users, settings."));
+    ui.line(&ui.bold("blx cannot see whether the database is whole. A table can be empty or missing: servers, users, settings."));
     ui.line("Look first. If something is missing, bring it back from a copy of your own. After this no command warns of it any more, and the panel opens.");
     if menu::ask(ui, "If it is whole, type: the database is whole").is_none_or(|said| said.to_lowercase() != "the database is whole") {
         return Err("Nothing was changed.".into());
@@ -1690,7 +1693,7 @@ pub fn settle(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) 
     ui.step(Dot::Good, "Settled", "by your word");
     store.open_again(panel).map_err(|why| left_open(store, why))?;
     ui.step(Dot::Good, "Panel", if panel.closed() { "closed for visitors, as you left it" } else { "open" });
-    ui.line(&format!("See whether all is well: {}", ui.cmd("byp doctor")));
+    ui.line(&format!("See whether all is well: {}", ui.cmd("blx doctor")));
     Ok(json!({"changed": true}))
 }
 
@@ -1698,7 +1701,7 @@ pub fn settle(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) 
 pub fn left_open(store: &Store, why: String) -> String {
     match store.half() {
         Some(half) => format!("{} {}", ended(&why), half.words()),
-        None if store.memory.closed => format!("{} Visitors still see the maintenance page. To open the panel: byp doctor --fix", ended(&why)),
+        None if store.memory.closed => format!("{} Visitors still see the maintenance page. To open the panel: blx doctor --fix", ended(&why)),
         None => why,
     }
 }
@@ -1710,9 +1713,12 @@ fn agree_to_database(ui: &Ui, point: &Point, options: &Options) -> Result<(), St
     if options.yes || ui.ask("Go back with the database?") { Ok(()) } else { Err("Nothing was changed. To agree without a question, add --yes.".into()) }
 }
 
-/// `which` is an extension, or the number of a point as byp history shows it.
+/// `which` is an extension, or the number of a point as blx history shows it.
 pub fn undo(panel: &Panel, store: &mut Store, ui: &mut Ui, which: Option<&str>, options: &Options) -> Done {
-    // When the panel's note about it is gone, another byp may have settled it, and people went on. Then this is a way back like any other:
+    let known = |id: &str| store.points().iter().any(|p| p.changes.iter().any(|c| c.id == id)) || panel.state().is_ok_and(|s| s.extensions.contains_key(id) || s.invalid.contains_key(id));
+    let which = which.map(|typed| crate::names::id(typed, known));
+    let which = which.as_deref();
+    // When the panel's note about it is gone, another blx may have settled it, and people went on. Then this is a way back like any other:
     // it looks first, and keeps what is there now.
     let again = store.half().is_some_and(|h| h.gone);
     let resume = match store.half() {
@@ -1744,7 +1750,7 @@ fn go_back_to(panel: &Panel, store: &mut Store, ui: &mut Ui, which: Option<&str>
     let number = which.and_then(|w| w.parse::<u32>().ok());
     let id = which.filter(|_| number.is_none());
     if id.is_some_and(|id| !package::valid_id(id)) {
-        return Err("That is not an extension name. See byp history.".into());
+        return Err("That is not an extension name. See blx history.".into());
     }
     let resuming = resume.is_some() && !again;
     let (resumed, safety) = resume.unzip();
@@ -1758,11 +1764,11 @@ fn go_back_to(panel: &Panel, store: &mut Store, ui: &mut Ui, which: Option<&str>
         .find(|p| number.is_none_or(|n| p.number == n) && id.is_none_or(|id| p.changes.iter().any(|c| c.id == id)))
         .cloned();
     let mut point = resumed.or_else(found)
-        .ok_or_else(|| which.map_or("There is nothing to undo.".to_string(), |w| format!("There is nothing to undo for {w}. See byp history.")))?;
+        .ok_or_else(|| which.map_or("There is nothing to undo.".to_string(), |w| format!("There is nothing to undo for {w}. See blx history.")))?;
     // A copy to keep can be used again and again.
     let kept = point.result == "kept";
     if point.command == RESTORE {
-        return Err(format!("That one is brought back with: byp backup restore {}", store.place(&point, "backup.tar.gz").display()));
+        return Err(format!("That one is brought back with: blx backup restore {}", store.place(&point, "backup.tar.gz").display()));
     }
     if kept && only_database(&point) && !options.with_database {
         return Err(format!("Point {} holds only the database. To go back to it, add --with-database.", point.number));
@@ -1772,7 +1778,7 @@ fn go_back_to(panel: &Panel, store: &mut Store, ui: &mut Ui, which: Option<&str>
         return Err("That change did not touch the database, so there is no copy to go back to. Leave out --with-database.".into());
     }
     if options.with_database && point.changes.len() > 1 && id.is_some() && !resuming {
-        return Err("The database can only go back for the whole update. Use byp undo --with-database.".into());
+        return Err("The database can only go back for the whole update. Use blx undo --with-database.".into());
     }
     if resuming {
         let first = store.memory.loading.as_ref().map_or(point.number, |l| l.point);
@@ -1838,7 +1844,7 @@ fn go_back_to(panel: &Panel, store: &mut Store, ui: &mut Ui, which: Option<&str>
         let now = look.state.extensions.get(&change.id).map(|e| e.manifest.version.clone());
         let back = now == change.before.as_ref().map(|b| b.version.clone()) || (look.state.invalid.contains_key(&change.id) && change.before.as_ref().is_some_and(|b| b.raw));
         if !(cut_off || resuming || kept && only_database(&point) || back || point.result == "failed" || now == change.after) {
-            return Err(format!("{} was changed since then, so this would undo more than you see. See byp history.", change.id));
+            return Err(format!("{} was changed since then, so this would undo more than you see. See blx history.", change.id));
         }
     }
     // What the change brought in goes out again, and with it whatever people did with it since.
@@ -1876,7 +1882,7 @@ fn go_back_to(panel: &Panel, store: &mut Store, ui: &mut Ui, which: Option<&str>
             };
             ui.line(&ui.bold(&format!("{} goes, with everything since {}: {settings}, {} and what it wrote into the database.", change.id, when(point.time), count(panel.uploads(&change.id), "uploaded file"))));
         }
-        ui.line("byp keeps a copy first, and names the command that brings it back.");
+        ui.line("blx keeps a copy first, and names the command that brings it back.");
         if !options.yes && !begun && !ui.ask("Take it out?") {
             return Err("Nothing was changed. To agree without a question, add --yes.".into());
         }
@@ -1959,13 +1965,13 @@ fn go_back_to(panel: &Panel, store: &mut Store, ui: &mut Ui, which: Option<&str>
     store.tidy();
     if let Some(why) = worse {
         ui.step(Dot::Bad, "Panel", &why);
-        return Err("It was put back, but the panel has a problem. Run byp doctor.".into());
+        return Err("It was put back, but the panel has a problem. Run blx doctor.".into());
     }
     ui.step(Dot::Good, "Panel", if owner_closed { "closed for visitors, as you left it" } else { "running" });
     ui.line(&ui.bold(&if kept { format!("Back to point {}.", point.number) } else { format!("Back to before: {}.", point.command) }));
     let mut told = json!({"undone": chosen.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), "database": options.with_database});
     if let Some(copy) = safety.filter(|s| !only_database(s)) {
-        let way = format!("byp undo {}", copy.number);
+        let way = format!("blx undo {}", copy.number);
         ui.line(&format!("  {} {}", ui.soft("Bring it back with"), ui.cmd(&way)));
         ui.line(&format!("  {} {}", ui.soft("Also its settings and data, but then the whole database goes back:"), ui.cmd(&format!("{way} --with-database"))));
         told["kept"] = json!({"point": copy.number, "bring_back": format!("{way} --with-database")});
@@ -1988,7 +1994,7 @@ pub fn undo_cut_off(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Opt
     while let Some(point) = stopped.pop() {
         // Something newer stands on part of it. Which of the two counts is for the owner to say.
         if let Some(newer) = points.iter().find(|p| p.number > point.number && p.result == "done" && p.changes.iter().any(|c| point.changes.iter().any(|d| d.id == c.id))) {
-            ui.step(Dot::Care, "Left", &format!("point {}, because point {} changed the same extension later. To go back all the same: byp undo {}", point.number, newer.number, point.number));
+            ui.step(Dot::Care, "Left", &format!("point {}, because point {} changed the same extension later. To go back all the same: blx undo {}", point.number, newer.number, point.number));
             continue;
         }
         undo(panel, store, ui, Some(&point.number.to_string()), options).map_err(|why| if back.is_empty() { why } else { format!("{why} {} before it went well.", count(back.len(), "way back")) })?;
@@ -2007,7 +2013,7 @@ pub fn history(panel: &Panel, store: &Store, ui: &Ui) -> Done {
         p.result = "stopped before it changed anything".into();
     }
     if points.is_empty() {
-        ui.line("Nothing has been changed with byp yet.");
+        ui.line("Nothing has been changed with blx yet.");
     }
     for p in points.iter().rev() {
         let dot = match p.result.as_str() {
@@ -2026,7 +2032,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
     let mut fixes: Vec<(String, String)> = Vec::new();
     mention_unreadable(store, ui);
     if store.unreadable.is_some() {
-        fixes.push(("Start new notes, the old file is kept.".into(), "byp doctor --fix --new-notes".into()));
+        fixes.push(("Start new notes, the old file is kept.".into(), "blx doctor --fix --new-notes".into()));
     }
     if let Some(half) = store.half().filter(|_| !panel.busy()) {
         // Whatever else could be seen now says nothing, and no other advice may stand beside this.
@@ -2037,10 +2043,10 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
             ui.step(Dot::Bad, "Panel", "open for visitors all the same, as after a new container. Close it until then: php artisan down");
         }
         ui.line("");
-        // Whoever settles it opens the panel again. One that byp closed and that is still closed was probably not settled by anybody.
+        // Whoever settles it opens the panel again. One that blx closed and that is still closed was probably not settled by anybody.
         let waits = half.gone && store.memory.closed && panel.closed();
         let first = if waits { half.way() } else { half.first() };
-        let label = if waits { "The panel is still closed by byp, so probably nobody settled it" } else if half.gone { "If the panel is whole" } else { "Finish it" };
+        let label = if waits { "The panel is still closed by blx, so probably nobody settled it" } else if half.gone { "If the panel is whole" } else { "Finish it" };
         ui.line(&format!("{label}: {}", ui.cmd(&first)));
         return Ok(json!({"healthy": false, "fixes": [{"reason": "The database may be only half there. Nothing else goes on before that is settled.", "command": first}]}));
     }
@@ -2048,21 +2054,21 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
     // Asked only now: to ask takes the lock for a moment, and a command that starts together with this one would be turned away.
     let (cut_off, busy) = store.cut_off_now(panel);
     if busy {
-        ui.step(Dot::Care, "Running", "another byp command is changing this panel right now, so what follows can be half way");
+        ui.step(Dot::Care, "Running", "another blx command is changing this panel right now, so what follows can be half way");
     }
     let down = look.state.crashed || matches!(look.web, Web::Broken(_));
     let mut guess = None;
     if look.state.closed && !look.state.crashed {
-        let (who, why) = if store.memory.closed { (". byp closed it and could not open it again", "Open it again.") } else { ("", "Open it again, if nobody is working on it.") };
+        let (who, why) = if store.memory.closed { (". blx closed it and could not open it again", "Open it again.") } else { ("", "Open it again, if nobody is working on it.") };
         ui.step(Dot::Bad, "Panel", &format!("{}, in maintenance mode: visitors see an error page{who}", look.state.version));
-        fixes.push((why.into(), "byp doctor --fix".into()));
+        fixes.push((why.into(), "blx doctor --fix".into()));
     } else if down {
         let why = if let Web::Broken(why) = &look.web { why.clone() } else if panel.falls().is_some() { "its container stops as soon as it starts".into() } else { "its own commands stop early".into() };
         ui.step(Dot::Bad, "Panel", &format!("{}, down: {why}", look.state.version));
         let last = store.points().iter().rev().find(|p| p.open()).and_then(|p| p.changes.last().map(|c| c.id.clone()));
         guess = last.filter(|id| look.state.extensions.get(id).is_some_and(|e| e.enabled));
-        fixes.push(("Byteprint can find the extension that causes it.".into(), "byp doctor --find".into()));
-        fixes.push(("Turning every extension off brings the panel back if one of them is the cause.".into(), "byp off --all".into()));
+        fixes.push(("Bloxent can find the extension that causes it.".into(), "blx doctor --find".into()));
+        fixes.push(("Turning every extension off brings the panel back if one of them is the cause.".into(), "blx off --all".into()));
     } else if let Some(name) = panel.falls() {
         ui.step(Dot::Bad, "Panel", &format!("{}, down: its container stops as soon as it starts, and no extension is why", look.state.version));
         fixes.push(("The container says itself what stops it.".into(), format!("docker logs --tail 40 {name}")));
@@ -2080,29 +2086,29 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
     let unfit = needs::tell(&fit, &look.state, down, ui, &mut fixes);
     // Only a guess, so not beside one that is known not to fit.
     if let Some(id) = guess.filter(|_| unfit.as_array().is_none_or(Vec::is_empty)) {
-        fixes.insert(0, (format!("The last change was {id}, so it is the first to try."), format!("byp off {id}")));
+        fixes.insert(0, (format!("The last change was {id}, so it is the first to try."), format!("blx off {id}")));
     }
     let known = |mut all: Value| {
         for (key, value) in [("unfit", unfit.clone()), ("panel", json!(look.state.version)), ("php", json!(fit.php))] {
             all[key] = value;
         }
         for fix in all["fixes"].as_array_mut().into_iter().flatten() {
-            if unfit.as_array().into_iter().flatten().any(|one| fix["command"] == format!("byp update {}", one["id"].as_str().unwrap_or_default())) {
+            if unfit.as_array().into_iter().flatten().any(|one| fix["command"] == format!("blx update {}", one["id"].as_str().unwrap_or_default())) {
                 fix["unfit"] = json!(true);
             }
         }
         all
     };
     if untried(&look.state.version) {
-        ui.step(Dot::Care, "Version", &format!("this byp was tried with panel {TRIED}; a newer byp may know {} better: byp self-update", look.state.version));
+        ui.step(Dot::Care, "Version", &format!("this blx was tried with panel {TRIED}; a newer blx may know {} better: blx self-update", look.state.version));
     }
     if let Some(point) = &cut_off {
         ui.step(Dot::Bad, "Cut off", &format!("{}, from {}, never came to its end{}", point.command, when(point.time), point.stopped_at()));
-        fixes.push((BEFORE.into(), "byp undo".into()));
+        fixes.push((BEFORE.into(), "blx undo".into()));
     }
     let broken: Vec<_> = look.state.extensions.iter().filter(|(_, e)| e.enabled && !e.error.is_empty()).collect();
     for (id, _) in look.state.extensions.iter().filter(|(_, e)| e.unread) {
-        ui.step(Dot::Care, "Extensions", &format!("{id}: the panel runs it, but byp cannot read its extension.json. on, off and remove work"));
+        ui.step(Dot::Care, "Extensions", &format!("{id}: the panel runs it, but blx cannot read its extension.json. on, off and remove work"));
     }
     if broken.is_empty() && look.state.invalid.is_empty() {
         ui.step(Dot::Good, "Extensions", &format!("{} on, no errors", look.state.extensions.values().filter(|e| e.enabled).count()));
@@ -2111,20 +2117,20 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
     let faults = if skipped.is_empty() { BTreeMap::new() } else { panel.faults() };
     for (id, e) in broken {
         if !skipped.contains(id) {
-            ui.step(Dot::Care, "Extensions", &format!("{id} runs, but something in it failed once: {}. The panel keeps that note until you switch it off and on: byp off {id}, then byp on {id}", e.error.trim_end_matches('.')));
+            ui.step(Dot::Care, "Extensions", &format!("{id} runs, but something in it failed once: {}. The panel keeps that note until you switch it off and on: blx off {id}, then blx on {id}", e.error.trim_end_matches('.')));
             continue;
         }
         ui.step(Dot::Bad, "Extensions", &format!("{id}: {}{}", faults.get(id).map_or(String::new(), |(file, line)| format!("{file}, line {line}: ")), e.error));
-        fixes.push((format!("{id} does not start. The panel skips it."), format!("byp off {id}")));
+        fixes.push((format!("{id} does not start. The panel skips it."), format!("blx off {id}")));
     }
     for (id, why) in &look.state.invalid {
         ui.step(Dot::Bad, "Extensions", &format!("{id}: {why}"));
-        fixes.push((format!("The panel cannot read {id}, so it does not run. Install it again from its file; its settings stay. What lies there now is kept."), "byp install <file>".into()));
-        fixes.push((format!("Or take {id} out, with a copy."), format!("byp remove {id}")));
+        fixes.push((format!("The panel cannot read {id}, so it does not run. Install it again from its file; its settings stay. What lies there now is kept."), "blx install <file>".into()));
+        fixes.push((format!("Or take {id} out, with a copy."), format!("blx remove {id}")));
     }
     if let Some(why) = &look.state.theme_problem {
         ui.step(Dot::Bad, "Theme", &format!("{} cannot be shown, so people see the panel's own look: {why}", look.state.theme));
-        fixes.push(("Update that theme, or go back to the panel's own look.".into(), "byp theme classic".into()));
+        fixes.push(("Update that theme, or go back to the panel's own look.".into(), "blx theme classic".into()));
     } else if look.state.theme != "classic" {
         ui.step(Dot::Good, "Theme", &look.state.theme);
     }
@@ -2142,7 +2148,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
     let foreign = panel.foreign_files();
     if foreign > 0 {
         ui.step(Dot::Bad, "Access", &format!("{} the panel may not write, so installing can fail", count(foreign, "file")));
-        fixes.push(("Give the panel its own files back.".into(), "byp doctor --fix".into()));
+        fixes.push(("Give the panel its own files back.".into(), "blx doctor --fix".into()));
     } else {
         ui.step(Dot::Good, "Access", "the panel can write its files");
     }
@@ -2151,21 +2157,21 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
             None => {
                 ui.step(Dot::Care, "Leftover", &format!("{}, which the panel could not delete after a change. Nothing uses it", left.place));
                 if !fixes.iter().any(|(why, _)| why.starts_with("Delete what")) {
-                    fixes.push(("Delete what is left over. It asks first.".into(), "byp doctor --fix".into()));
+                    fixes.push(("Delete what is left over. It asks first.".into(), "blx doctor --fix".into()));
                 }
             }
             Some(id) => {
                 let name = if id.is_empty() { "an extension" } else { id };
                 ui.step(Dot::Bad, "Leftover", &format!("{} may be the only copy of {name}, which is missing. Do not delete it", left.place));
                 if cut_off.is_none() && !busy {
-                    fixes.push((format!("Install {name} again. Its data is still in the database."), format!("byp install {}", if id.is_empty() { "<file>" } else { id })));
+                    fixes.push((format!("Install {name} again. Its data is still in the database."), format!("blx install {}", if id.is_empty() { "<file>" } else { id })));
                 }
             }
         }
     }
     if panel.worker_gave_up() {
         ui.step(Dot::Bad, "Queue", "the worker has stopped, so mail and tasks are waiting");
-        fixes.push(("Start the worker again.".into(), "byp doctor --fix".into()));
+        fixes.push(("Start the worker again.".into(), "blx doctor --fix".into()));
     }
     // Both are advice, and the panel works without it. Whoever watches "healthy" gets no alarm.
     let mut hint = Vec::new();
@@ -2179,7 +2185,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
             ui.step(Dot::Good, "Page files", "where the browser looks for them");
         } else {
             ui.step(Dot::Bad, "Page files", &format!("missing in public/assets/extensions: {}. Their pages stay empty", gone.join(", ")));
-            fixes.push(("Publish them again from the extension folders.".into(), "byp doctor --fix".into()));
+            fixes.push(("Publish them again from the extension folders.".into(), "blx doctor --fix".into()));
         }
     }
     let files = match panel.files() {
@@ -2195,7 +2201,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         }
         Err(why) => return Err(why),
     };
-    // What the page Byteprint installed is no change by hand either.
+    // What the page Bloxent installed is no change by hand either.
     let by_page = panel.page_prints();
     let changed: Vec<&String> = store.memory.prints.iter().filter(|(id, print)| files.get(*id).map(content_hash).is_some_and(|now| now != **print && by_page.get(*id) != Some(&now))).map(|(id, _)| id).collect();
     if changed.is_empty() {
@@ -2203,7 +2209,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
     } else {
         for id in changed {
             ui.step(Dot::Care, "Files", &format!("{id} was changed by hand after installing"));
-            fixes.push((format!("If you did not change {id} yourself, install it again."), "byp install <file>".into()));
+            fixes.push((format!("If you did not change {id} yourself, install it again."), "blx install <file>".into()));
         }
     }
     let mut painted = false;
@@ -2212,7 +2218,7 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         if !found.repaints.is_empty() {
             painted = true;
             ui.step(Dot::Care, "Design", &format!("{id} repaints the whole panel: {}", found.repaints.iter().take(3).map(|s| package::plain(s)).collect::<Vec<_>>().join(", ")));
-            fixes.push((format!("If the panel looks wrong, turn {id} off."), format!("byp off {id}")));
+            fixes.push((format!("If the panel looks wrong, turn {id} off."), format!("blx off {id}")));
         }
     }
     if !painted {
@@ -2249,7 +2255,7 @@ pub fn mention_half(panel: &Panel, store: &Store, ui: &mut Ui) {
 /// Before a new change: says that the last one was cut off, and how to clear that up.
 pub fn mention_cut_off(store: &Store, ui: &mut Ui) {
     if let Some(point) = store.cut_off() {
-        ui.step(Dot::Care, "Cut off", &format!("{}, from {}, never came to its end{}. {BEFORE} byp undo", point.command, when(point.time), point.stopped_at()));
+        ui.step(Dot::Care, "Cut off", &format!("{}, from {}, never came to its end{}. {BEFORE} blx undo", point.command, when(point.time), point.stopped_at()));
     }
 }
 
@@ -2258,7 +2264,7 @@ fn with_pages(state: &State) -> Vec<&str> {
     state.extensions.iter().filter(|(_, e)| e.enabled && e.error.is_empty() && e.manifest.has_pages()).map(|(id, _)| id.as_str()).collect()
 }
 
-/// A panel that came from 1.x in Docker keeps settings of nginx without it. byp only says how: those files belong to the owner.
+/// A panel that came from 1.x in Docker keeps settings of nginx without it. blx only says how: those files belong to the owner.
 fn packed(panel: &Panel, ui: &mut Ui) -> Option<(String, String)> {
     let server = panel.uncompressed()?;
     ui.step(Dot::Care, "Speed", "the web server sends the panel's files uncompressed, about three times as much on a first visit");
@@ -2319,7 +2325,7 @@ pub fn find(panel: &Panel, store: &mut Store, ui: &mut Ui) -> Done {
         return Err("No extension is on, so the problem comes from somewhere else.".into());
     }
     let rounds = usize::BITS - order.len().leading_zeros() + 1;
-    ui.line(&format!("Byteprint turns extensions off and on, about {rounds} times, and puts everything back at the end."));
+    ui.line(&format!("Bloxent turns extensions off and on, about {rounds} times, and puts everything back at the end."));
     if !automatic && !ui.ask("Start?") {
         return Err("Nothing was changed.".into());
     }
@@ -2383,7 +2389,7 @@ pub fn find(panel: &Panel, store: &mut Store, ui: &mut Ui) -> Done {
     if automatic {
         ui.line("It is off now, and the panel works again. The others are as they were.");
     } else {
-        ui.line(&format!("Everything is as it was. To turn it off: {}", ui.cmd(&format!("byp off {id}"))));
+        ui.line(&format!("Everything is as it was. To turn it off: {}", ui.cmd(&format!("blx off {id}"))));
     }
     Ok(json!({"cause": id}))
 }
@@ -2391,10 +2397,10 @@ pub fn find(panel: &Panel, store: &mut Store, ui: &mut Ui) -> Done {
 pub fn fix(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> Done {
     let foreign = panel.foreign_files();
     let shut = panel.closed();
-    // One that byp closed and could not open again needs no question.
+    // One that blx closed and could not open again needs no question.
     let closed = shut && (options.yes || !closed_by_owner(panel, store) || ui.ask("Visitors see the maintenance page. Open the panel for them?"));
     if closed {
-        panel.expect(&["up"], true).map_err(|why| format!("The panel cannot be opened yet: {} If its database does not answer, start that first. Then: byp doctor --fix", ended(&why)))?;
+        panel.expect(&["up"], true).map_err(|why| format!("The panel cannot be opened yet: {} If its database does not answer, start that first. Then: blx doctor --fix", ended(&why)))?;
         store.memory.closed = false;
         store.save_memory()?;
         ui.step(Dot::Good, "Panel", "open again, no longer in maintenance mode");
@@ -2404,7 +2410,7 @@ pub fn fix(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> 
     let mut worker = false;
     if panel.worker_gave_up() {
         if !panel.wake_worker() {
-            return Err("The queue worker does not start. Run byp with sudo, or look at byp debug.".into());
+            return Err("The queue worker does not start. Run blx with sudo, or look at blx debug.".into());
         }
         ui.step(Dot::Good, "Queue", "the worker runs again");
         worker = true;
@@ -2426,7 +2432,7 @@ pub fn fix(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> 
         }
         kept = left.len().saturating_sub(deleted.len());
     }
-    // A panel that is down needs byp doctor --find first.
+    // A panel that is down needs blx doctor --find first.
     let gone = match panel.state() {
         Ok(state) if !state.crashed => panel.unpublished(&with_pages(&state))?,
         _ => Vec::new(),
@@ -2437,7 +2443,7 @@ pub fn fix(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> 
         ui.step(Dot::Good, "Page files", &format!("{id} published again"));
     }
     if !shut && !worker && foreign == 0 && gone.is_empty() && left.is_empty() {
-        ui.line(&ui.bold("Nothing here that byp can fix by itself. See byp doctor."));
+        ui.line(&ui.bold("Nothing here that blx can fix by itself. See blx doctor."));
     }
     Ok(json!({"fixed": foreign, "worker": worker, "published": gone, "opened": closed, "deleted": deleted, "left": kept}))
 }
@@ -2464,7 +2470,7 @@ pub fn themes(panel: &Panel, ui: &Ui, options: &Options) -> Done {
         ui.line(&format!("{} {}  {}  {}", ui.dot(if on { &Dot::Good } else { &Dot::Off }), ui.bold(&format!("{id:<wide$}")), if colours.is_empty() { ui.soft(name) } else { ui.swatch(colours) }, ui.soft(word)));
     }
     ui.line("");
-    ui.line(&format!("Change it for everyone: {}", ui.cmd("byp theme <name>")));
+    ui.line(&format!("Change it for everyone: {}", ui.cmd("blx theme <name>")));
     Ok(json!({"active": state.theme, "themes": rows.iter().map(|r| json!({"id": r.0, "name": r.1, "installed": r.3})).collect::<Vec<_>>()}))
 }
 
@@ -2487,14 +2493,14 @@ pub fn theme(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options:
         "classic".to_string()
     } else if let Some((is_theme, ..)) = known.as_ref() {
         if !is_theme {
-            return Err(format!("{what} is an extension, not a theme. See byp theme."));
+            return Err(format!("{what} is an extension, not a theme. See blx theme."));
         }
         what.to_string()
     } else {
         let (package, project) = wanted(store, ui, what, "theme", options)?;
         origin = project;
         if !package.manifest.is_theme() {
-            return Err(format!("{} is an extension, not a theme. Install it with byp install.", package.manifest.name));
+            return Err(format!("{} is an extension, not a theme. Install it with blx install.", package.manifest.name));
         }
         card(ui, &package, &content_hash(&package.files));
         inspect(ui, &package, options.allow_design)?;
@@ -2570,7 +2576,7 @@ pub fn theme(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options:
         }
         ui.line(&ui.soft("You still see the old look? Admin, Themes, Stop preview."));
     }
-    ui.line(&format!("Changed your mind? {}", ui.cmd("byp undo")));
+    ui.line(&format!("Changed your mind? {}", ui.cmd("blx undo")));
     Ok(json!({"theme": id, "previous": old, "changed": true}))
 }
 
@@ -2610,10 +2616,10 @@ mod tests {
 
     #[test]
     fn a_name_is_no_path() {
-        for path in ["./x", "../x", "/x", "x/", "a/b", ".", "..", "C:\\x", "C:x", "\\\\host\\x", "x.byp", "X.BYP", "x-1.0.0.pteroext", "old.blueprint"] {
+        for path in ["./x", "../x", "/x", "x/", "a/b", ".", "..", "C:\\x", "C:x", "\\\\host\\x", "x.blx", "X.BYP", "x-1.0.0.pteroext", "old.blueprint"] {
             assert!(is_path(path), "{path}");
         }
-        for name in ["x", "roost", "byp", "server-notes", "x.zip"] {
+        for name in ["x", "roost", "blx", "server-notes", "x.zip"] {
             assert!(!is_path(name), "{name}");
         }
     }
@@ -2643,9 +2649,9 @@ mod tests {
     #[test]
     fn a_refusal_of_the_panel_says_what_helps() {
         let say = |wants: &str| what_helps(&format!("Extension \"shop\" requires {wants}"), "shop");
-        assert!(say("panel ^3.0; installed version is 2.0.0.").contains("byp show shop"));
+        assert!(say("panel ^3.0; installed version is 2.0.0.").contains("blx show shop"));
         assert!(say("php ^9.0; installed version is 8.4.29.").contains("image"));
-        assert!(say("enabled extension \"node\" ^9.0.").contains("byp update node"));
+        assert!(say("enabled extension \"node\" ^9.0.").contains("blx update node"));
         assert_eq!(say("enabled extension \"no; rm\" ^9.0."), "");
         assert_eq!(what_helps("The migration failed.", "shop"), "");
     }

@@ -1,4 +1,4 @@
-# Throw-away 1.x panels for trying `byp move`
+# Throw-away 1.x panels for trying `blx move`
 
 Git Bash (or Linux) with Docker. One kind runs at a time, 2 GB at most; `up.sh` takes the others down first.
     bash up.sh native-nginx [1.15.3|1.12.4|1.11.11] [--blueprint]

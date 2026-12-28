@@ -13,7 +13,7 @@ use Pterodactyl\Services\Extensions\ExtensionPermissionRegistry;
 use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Pterodactyl\Services\Extensions\ExtensionSettingsRegistry;
 
-/** What the page Byteprint shows. It only reads: what changes something is in Work, goes through the panel's own addresses, or through byp. */
+/** What the page Bloxent shows. It only reads: what changes something is in Work, goes through the panel's own addresses, or through blx. */
 class Home
 {
     /** Games with extensions of their own, and how their eggs are recognised by name, start line or image. */

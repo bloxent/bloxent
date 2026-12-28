@@ -1,6 +1,6 @@
 <?php
 
-// Asks every address of the Byteprint section as an administrator, as another person and as nobody. One line each: the three answers, then the address.
+// Asks every address of the Bloxent section as an administrator, as another person and as nobody. One line each: the three answers, then the address.
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Pterodactyl\Models\User;

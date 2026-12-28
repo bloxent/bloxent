@@ -1,5 +1,5 @@
-//! `byp move`: a panel 1.x becomes a panel 2.x on the same machine. Everything is prepared and tried beside the running panel.
-//! Each step is written down before it is taken, so `byp move back` can put things right from wherever it stopped.
+//! `blx move`: a panel 1.x becomes a panel 2.x on the same machine. Everything is prepared and tried beside the running panel.
+//! Each step is written down before it is taken, so `blx move back` can put things right from wherever it stopped.
 
 use crate::compose::{Compose, IMAGE, with_image, with_volumes};
 use crate::menu;
@@ -21,8 +21,8 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-/// In the environment of everything byp move starts, so that what goes on after byp was killed can be found.
-const MARK: &str = "BYP_MOVE";
+/// In the environment of everything blx move starts, so that what goes on after blx was killed can be found.
+const MARK: &str = "BLX_MOVE";
 /// The value of it: which panel. Another one may be on its way at the same time.
 static WHO: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
@@ -67,13 +67,13 @@ struct Copy {
     user: String,
 }
 
-/// A file of the machine that byp changed.
+/// A file of the machine that blx changed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Edited {
     file: String,
     /// The name of the copy of it as it was, beside the journal.
     kept: String,
-    /// The checksum of what byp wrote.
+    /// The checksum of what blx wrote.
     sum: String,
 }
 
@@ -124,7 +124,7 @@ struct Journal {
     /// Where the move was when the way back began.
     #[serde(default)]
     came_from: Option<Step>,
-    /// On the way back byp closed 2.x itself, and not its owner.
+    /// On the way back blx closed 2.x itself, and not its owner.
     #[serde(default)]
     shut: bool,
     /// The old database is going in, or is in. What is there now is no longer that of 2.x.
@@ -139,7 +139,7 @@ struct Journal {
 struct Work {
     dir: PathBuf,
     j: Journal,
-    /// Nobody else changes this panel through byp as long as this is held.
+    /// Nobody else changes this panel through blx as long as this is held.
     _lock: File,
     /// Set when the notes could not be written on a way that does not need them.
     unnoted: Option<bool>,
@@ -149,7 +149,7 @@ fn journal(dir: &Path) -> Option<Journal> {
     serde_json::from_slice(&fs::read(dir.join("journal.json")).ok()?).ok()
 }
 
-/// Every move byp has notes about.
+/// Every move blx has notes about.
 fn all() -> Vec<(PathBuf, Journal)> {
     let homes = fs::read_dir(store::home()).into_iter().flatten().flatten();
     homes.map(|e| e.path().join("move")).filter_map(|dir| Some((dir.clone(), journal(&dir)?))).collect()
@@ -165,9 +165,9 @@ fn meant(place: Option<&str>) -> Result<(PathBuf, Journal), String> {
         found.retain(|(_, j)| j.cut_off());
     }
     match found.len() {
-        0 => Err("byp has not moved a panel here, so there is nothing to go back from.".into()),
+        0 => Err("blx has not moved a panel here, so there is nothing to go back from.".into()),
         1 => Ok(found.remove(0)),
-        _ => Err(format!("byp has moved several panels: {}. Say which one with --panel.", found.iter().map(|(_, j)| j.panel.clone()).collect::<Vec<_>>().join(", "))),
+        _ => Err(format!("blx has moved several panels: {}. Say which one with --panel.", found.iter().map(|(_, j)| j.panel.clone()).collect::<Vec<_>>().join(", "))),
     }
 }
 
@@ -197,10 +197,10 @@ impl Journal {
             return format!("{BUSY} It is being moved to 2.x or back. Try again when that is ready.");
         }
         if self.step == Step::Opening {
-            return "Moving this panel to 2.x was cut off at the very end, when all had been checked. To finish it: byp move. To have the old panel again: byp move back".into();
+            return "Moving this panel to 2.x was cut off at the very end, when all had been checked. To finish it: blx move. To have the old panel again: blx move back".into();
         }
         let what = if self.step == Step::Returning { "The way back to the old panel" } else { "Moving this panel to 2.x" };
-        format!("{what} was cut off, so the panel may be closed or half moved. This brings the old panel back, as it was: byp move back")
+        format!("{what} was cut off, so the panel may be closed or half moved. This brings the old panel back, as it was: blx move back")
     }
 }
 
@@ -212,7 +212,7 @@ pub fn unfinished(place: Option<&str>) -> Option<String> {
 
 fn lock(dir: &Path) -> Result<File, String> {
     let above = dir.parent().unwrap_or(dir);
-    store::private_dir(&store::home()).and_then(|()| store::private_dir(above)).and_then(|()| store::private_dir(dir)).map_err(|e| format!("{} cannot be written: {e}. Run byp with sudo.", dir.display()))?;
+    store::private_dir(&store::home()).and_then(|()| store::private_dir(above)).and_then(|()| store::private_dir(dir)).map_err(|e| format!("{} cannot be written: {e}. Run blx with sudo.", dir.display()))?;
     let file = File::create(above.join("lock")).map_err(|e| format!("{} cannot be written: {e}.", above.display()))?;
     store::wait_for(|| Ok(file.try_lock().is_ok().then_some(())))?;
     let _ = WHO.set(above.file_name().unwrap_or_default().to_string_lossy().into_owned());
@@ -225,7 +225,7 @@ fn sum(bytes: &[u8]) -> String {
 
 /// Writes a file of the machine in one go; owner and rights stay. The new one is hidden until then, so no web server reads it.
 fn put_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let part = path.with_file_name(format!(".{}.byp", path.file_name().unwrap_or_default().to_string_lossy()));
+    let part = path.with_file_name(format!(".{}.blx", path.file_name().unwrap_or_default().to_string_lossy()));
     let done = (|| {
         let about = fs::metadata(path)?;
         let mut file = File::create(&part)?;
@@ -259,7 +259,7 @@ impl Work {
         stop_here(self.j.step, "!");
         self.j.step = step;
         self.j.touched |= matches!(step, Step::Migrating);
-        still::closed(matches!(step, Step::Closing | Step::Copying | Step::Migrating | Step::Swapping | Step::Checking | Step::Opening | Step::Returning).then_some("byp move back"));
+        still::closed(matches!(step, Step::Closing | Step::Copying | Step::Migrating | Step::Swapping | Step::Checking | Step::Opening | Step::Returning).then_some("blx move back"));
         self.save()?;
         #[cfg(feature = "stops")]
         stop_here(step, "");
@@ -308,7 +308,7 @@ impl Work {
         put_file(file, new.as_bytes())
     }
 
-    /// Puts the files back that byp changed. One that somebody changed since stays, and is named.
+    /// Puts the files back that blx changed. One that somebody changed since stays, and is named.
     fn unedit(&mut self) -> Result<Vec<String>, String> {
         let mut left = Vec::new();
         for one in self.j.edited.clone().iter().rev() {
@@ -325,7 +325,7 @@ impl Work {
     }
 }
 
-/// For the tests: ends byp like a power cut, right after a step was written down, or with ! after it was taken.
+/// For the tests: ends blx like a power cut, right after a step was written down, or with ! after it was taken.
 #[cfg(feature = "stops")]
 fn stop_here(step: Step, when: &str) {
     let name = serde_json::to_value(step).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
@@ -334,7 +334,7 @@ fn stop_here(step: Step, when: &str) {
 
 fn cut(_name: &str) {
     #[cfg(feature = "stops")]
-    if std::env::var("BYP_STOP").is_ok_and(|s| s == _name) {
+    if crate::names::var("STOP").is_ok_and(|s| s == _name) {
         eprintln!("stopped at {_name}");
         std::process::abort();
     }
@@ -363,10 +363,10 @@ pub fn run(ui: &mut Ui, word: Option<&str>, place: Option<&str>, url: Option<Str
 /// A connection that breaks ends every program that was started over it. This one starts itself again deaf to that.
 fn stay() {
     #[cfg(unix)]
-    if std::env::var_os("BYP_STAYS").is_none() && let Ok(me) = std::env::current_exe() {
+    if crate::names::var_os("STAYS").is_none() && let Ok(me) = std::env::current_exe() {
         use std::os::unix::process::CommandExt;
         // It only comes back when it did not work, and then it goes on as it is.
-        let _ = std::process::Command::new("sh").args(["-c", "trap '' HUP; exec \"$@\"", "sh"]).arg(me).args(std::env::args_os().skip(1)).env("BYP_STAYS", "1").exec();
+        let _ = std::process::Command::new("sh").args(["-c", "trap '' HUP; exec \"$@\"", "sh"]).arg(me).args(std::env::args_os().skip(1)).env("BLX_STAYS", "1").exec();
     }
 }
 
@@ -451,7 +451,7 @@ fn list(names: &[String], most: usize) -> String {
     if names.len() > most { format!("{shown} and {} more", names.len() - most) } else { shown }
 }
 
-/// Everything byp can know without changing anything.
+/// Everything blx can know without changing anything.
 fn look(ui: &mut Ui, place: Option<&str>, url: Option<String>, wish: &Wish) -> Result<Plan, String> {
     ui.busy("Looking at your panel");
     let (mut old, kind, from, blueprint) = Panel::any(place, url.clone())?;
@@ -465,16 +465,16 @@ fn look(ui: &mut Ui, place: Option<&str>, url: Option<String>, wish: &Wish) -> R
     if kind == 2 {
         let there = all().into_iter().find(|(_, j)| j.panel == place && j.step == Step::Done);
         return Err(match there {
-            Some((_, j)) => format!("This panel was moved from {} to {} on {}. The old one again: byp move back. Without it: byp move away", j.from, j.to, when(j.time)),
+            Some((_, j)) => format!("This panel was moved from {} to {} on {}. The old one again: blx move back. Without it: blx move away", j.from, j.to, when(j.time)),
             None => format!("This panel is {from} already, so there is nothing to move."),
         });
     }
     if matches!(old.place, Place::Host(_)) {
         if !is_root() {
-            return Err("byp move works with folders, services and the web server of this machine. Run it with sudo.".into());
+            return Err("blx move works with folders, services and the web server of this machine. Run it with sudo.".into());
         }
         if old.owner().is_none_or(|(uid, _)| uid == 0) {
-            return Err(format!("The folder storage in {place} belongs to root, so byp cannot see which user the panel runs as. Give it to the user of your web server first, for example: chown -R www-data:www-data {place}/storage"));
+            return Err(format!("The folder storage in {place} belongs to root, so blx cannot see which user the panel runs as. Give it to the user of your web server first, for example: chown -R www-data:www-data {place}/storage"));
         }
         // Behind a link the folder itself is moved, and the link stays.
         old = Panel::at(Place::Host(place.clone()), old.owner(), url.clone());
@@ -487,9 +487,9 @@ fn look(ui: &mut Ui, place: Option<&str>, url: Option<String>, wish: &Wish) -> R
         words.push(Word::Stop("Panel", format!("{from} is too old for the way to 2.x, which starts at 1.12. Bring it to the newest 1.x first: https://pterodactyl.io/panel/1.0/updating.html")));
     }
     if !tried {
-        words.push(Word::Care("Version", format!("{to} is newer than this byp. The rehearsal shows whether it works. Newer byp: byp self-update")));
+        words.push(Word::Care("Version", format!("{to} is newer than this blx. The rehearsal shows whether it works. Newer blx: blx self-update")));
     }
-    let seen = v1::seen(&old).map_err(|why| if why.contains("the panel uses") { format!("byp move is made for MySQL and MariaDB only, and {why}. 2.x cannot use another one.") } else { format!("The panel could not be looked at: {}", ended(&why)) })?;
+    let seen = v1::seen(&old).map_err(|why| if why.contains("the panel uses") { format!("blx move is made for MySQL and MariaDB only, and {why}. 2.x cannot use another one.") } else { format!("The panel could not be looked at: {}", ended(&why)) })?;
     ui.step(Dot::Good, "In it", &format!("{}, {}, {}", many(seen.users, "user"), many(seen.servers, "server"), many(seen.nodes, "node")));
     ui.step(Dot::Good, "Database", &format!("{}, {}, {}", seen.database.name, plain(&seen.database.version), size(seen.database.bytes)));
     words.extend(seen.words());
@@ -498,7 +498,7 @@ fn look(ui: &mut Ui, place: Option<&str>, url: Option<String>, wish: &Wish) -> R
     let opened = page(&old, &ways(&address, !host), "");
     let shut = old.closed();
     if !opened.ok && !shut {
-        words.push(Word::Care("Page", format!("the sign-in page could not be opened from here at {}. byp then only sees whether the panel itself answers. If it opens at another address: --url https://panel.example.com", plain(&address))));
+        words.push(Word::Care("Page", format!("the sign-in page could not be opened from here at {}. blx then only sees whether the panel itself answers. If it opens at another address: --url https://panel.example.com", plain(&address))));
     }
     let mut plan = Plan {
         names: if given == place { vec![place.clone()] } else { vec![place.clone(), given] },
@@ -551,10 +551,10 @@ fn machine(place: &str, plan: &mut Plan, words: &mut Vec<Word>, ui: &mut Ui) {
         ui.step(Dot::Good, "Web server", &format!("{}, {}", names.join(" and "), list(&plan.web.iter().map(|(_, f, ..)| f.display().to_string()).collect::<Vec<_>>(), 3)));
     }
     for (kind, file, ..) in plan.web.iter().filter(|(.., found)| *found == Found::Unclear) {
-        words.push(Word::Care("Web server", format!("{} is written in a way byp does not change. The panel works without it, but put this in by hand:\n{}", file.display(), kind.part(&roots[0]))));
+        words.push(Word::Care("Web server", format!("{} is written in a way blx does not change. The panel works without it, but put this in by hand:\n{}", file.display(), kind.part(&roots[0]))));
     }
     let release = fs::read_to_string("/etc/os-release").unwrap_or_default();
-    let first = |lines: &[String]| format!("Run {}, then byp move again:\n    {}", if lines.len() == 1 { "this" } else { "these" }, lines.join("\n    "));
+    let first = |lines: &[String]| format!("Run {}, then blx move again:\n    {}", if lines.len() == 1 { "this" } else { "these" }, lines.join("\n    "));
     let missing = plan.seen.missing_parts();
     if !v1::php_fits(&plan.seen.php) {
         words.push(Word::Stop("PHP", format!("this machine has {}, and 2.x needs 8.3 or 8.4. Your panel goes on with the new one until it moves. {}", plan.seen.php, first(&v1::php_lines(&release, &plan.seen.php, &[], apache)))));
@@ -576,7 +576,7 @@ fn machine(place: &str, plan: &mut Plan, words: &mut Vec<Word>, ui: &mut Ui) {
     match site::say("sh", &["-c", "COMPOSER_ALLOW_SUPERUSER=1 composer --version --no-ansi 2>/dev/null </dev/null"]) {
         Ok(text) if text.contains("version 1.") => words.push(Word::Stop("Composer", "it is version 1, and 2.x needs 2. Bring it up to date: composer self-update --2".into())),
         Ok(_) => {}
-        Err(_) => words.push(Word::Stop("Composer", "it is not here, and it gets the parts of 2.x. Run this, then byp move again:\n    curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer".into())),
+        Err(_) => words.push(Word::Stop("Composer", "it is not here, and it gets the parts of 2.x. Run this, then blx move again:\n    curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer".into())),
     }
     plan.units = site::workers(&plan.names);
     if plan.units.is_empty() && plan.seen.queue != "sync" {
@@ -593,11 +593,11 @@ fn machine(place: &str, plan: &mut Plan, words: &mut Vec<Word>, ui: &mut Ui) {
     }
     let mine = journal(&home_of(place));
     if Path::new(&format!("{place}-1.x")).exists() {
-        words.push(Word::Stop("Folder", format!("{place}-1.x is there already, and byp keeps the old panel under that name. Give it another name first.")));
+        words.push(Word::Stop("Folder", format!("{place}-1.x is there already, and blx keeps the old panel under that name. Give it another name first.")));
     }
     let new = new_folder(place, mine.as_ref());
     if Path::new(&new).exists() && mine.as_ref().is_none_or(|j| j.new != new) {
-        words.push(Word::Stop("Folder", format!("{new} is there already, and byp did not make it. Give it another name first.")));
+        words.push(Word::Stop("Folder", format!("{new} is there already, and blx did not make it. Give it another name first.")));
     }
     // Two copies of the database and one new folder, each where it will lie.
     let mut need: BTreeMap<String, (u64, u64, Vec<&str>)> = BTreeMap::new();
@@ -664,7 +664,7 @@ fn addons(ui: &mut Ui, plan: &Plan, words: &mut Vec<Word>, blueprint: bool) {
     if blueprint {
         let names = v1::blueprints(&plan.old);
         let what = if names.is_empty() { "Blueprint is in this panel, without extensions".to_string() } else { format!("Blueprint with {}", list(&names, 12)) };
-        words.push(Word::Care("Add-ons", format!("{what}. They are made for 1.x and stay in the old folder. Look for them for 2.x: byp search <name>. Or bring one over yourself: byp convert <file>")));
+        words.push(Word::Care("Add-ons", format!("{what}. They are made for 1.x and stay in the old folder. Look for them for 2.x: blx search <name>. Or bring one over yourself: blx convert <file>")));
     }
     match v1::changed(&plan.old, &plan.from) {
         Ok(found) if found.changed.is_empty() && found.added.is_empty() => ui.step(Dot::Good, "Files", "as they came with the panel"),
@@ -673,7 +673,7 @@ fn addons(ui: &mut Ui, plan: &Plan, words: &mut Vec<Word>, blueprint: bool) {
             let say = |what: &str, files: &[String]| if files.is_empty() { String::new() } else { format!(" {} {what}: {}.", files.len(), list(files, 4)) };
             words.push(Word::Care("Files", format!("not all are as they came with the panel.{}{} These changes stay in the old folder, 2.x has other files.", say("changed", &found.changed), say("added", &found.added))));
         }
-        Err(why) => words.push(Word::Care("Files", format!("byp could not compare them with the original panel: {}", ended(&why)))),
+        Err(why) => words.push(Word::Care("Files", format!("blx could not compare them with the original panel: {}", ended(&why)))),
     }
 }
 
@@ -706,7 +706,7 @@ fn go(ui: &mut Ui, place: Option<&str>, url: Option<String>, wish: &Wish) -> Don
         return Err(format!("{first} Nothing was changed."));
     }
     if wish.look {
-        ui.line(&format!("This panel can go to {}. byp move prepares and rehearses that beside the running panel, and asks before it switches. Nothing was changed.", plan.to));
+        ui.line(&format!("This panel can go to {}. blx move prepares and rehearses that beside the running panel, and asks before it switches. Nothing was changed.", plan.to));
         return Ok(plan.data);
     }
     let dir = home_of(&plan.place);
@@ -728,7 +728,7 @@ fn go(ui: &mut Ui, place: Option<&str>, url: Option<String>, wish: &Wish) -> Don
     ui.line(&format!("Everything is ready. For the switch the panel is off for about {}. Game servers go on running.", off_for(took, work.j.compose.is_some())));
     if !wish.yes && !ui.ask(&format!("Switch to {} now?", plan.to)) {
         clean(&mut work, &plan.old)?;
-        ui.line(&format!("Your panel was not touched. When it suits you: {}", ui.cmd("byp move")));
+        ui.line(&format!("Your panel was not touched. When it suits you: {}", ui.cmd("blx move")));
         return if ui.can_ask() { Ok(json!({"moved": false, "ready": true})) } else { Err("Nobody was there to agree to the switch. To agree without a question, add --yes.".into()) };
     }
     switch(&mut work, &plan, ui)
@@ -754,7 +754,7 @@ fn finish(ui: &mut Ui, dir: PathBuf, j: Journal) -> Done {
     open(&work)?;
     let here = work.here();
     if !work.j.was_closed {
-        answers(&here, &work, "", 15).map_err(|why| format!("{why}. The old panel again: byp move back"))?;
+        answers(&here, &work, "", 15).map_err(|why| format!("{why}. The old panel again: blx move back"))?;
     }
     clean(&mut work, &here)?;
     work.step(Step::Done)?;
@@ -780,7 +780,7 @@ fn begin(plan: &Plan, dir: PathBuf, lock: File) -> Result<Work, String> {
     Ok(work)
 }
 
-/// Ends what a byp that was killed had started and what still goes on without it.
+/// Ends what a blx that was killed had started and what still goes on without it.
 fn strays() {
     let Some(who) = WHO.get().map(|w| format!("{MARK}={w}")) else { return };
     let marked = |p: &site::Process| fs::read(format!("/proc/{}/environ", p.id)).is_ok_and(|b| b.split(|c| *c == 0).any(|v| v == who.as_bytes()));
@@ -809,7 +809,7 @@ fn clean(work: &mut Work, old: &Panel) -> Result<(), String> {
     if let Some(helper) = work.j.helper.clone() {
         let gone = docker().args(["rm", "-f", &helper]).output().map_err(|e| e.to_string())?;
         if !gone.status.success() && !String::from_utf8_lossy(&gone.stderr).contains("No such container") {
-            return Err(format!("The container {helper}, which byp only needs for the move, could not be deleted. Delete it by hand: docker rm -f {helper}"));
+            return Err(format!("The container {helper}, which blx only needs for the move, could not be deleted. Delete it by hand: docker rm -f {helper}"));
         }
         work.j.helper = None;
         work.save()?;
@@ -843,7 +843,7 @@ composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction -
         if !done.ok || !Path::new(&new).join("vendor/autoload.php").exists() {
             let text = done.text();
             let line = text.lines().map(str::trim).rfind(|l| l.contains("rror") || l.contains("requires") || l.contains("could not") || l.contains("Could not")).or_else(|| text.lines().last()).unwrap_or("it gave no reason");
-            return Err(format!("Composer could not get the parts of 2.x: {}. Try again with: byp move", plain(line).trim_end_matches('.')));
+            return Err(format!("Composer could not get the parts of 2.x: {}. Try again with: blx move", plain(line).trim_end_matches('.')));
         }
         work.j.prepared = Some(plan.to.clone());
         work.save()?;
@@ -866,8 +866,8 @@ fn movable(from: &str, full: &str) -> Result<(), String> {
     use std::io::ErrorKind::{AlreadyExists, DirectoryNotEmpty};
     match fs::rename(from, full) {
         Err(e) if matches!(e.kind(), DirectoryNotEmpty | AlreadyExists) => Ok(()),
-        Err(e) => Err(format!("{from} cannot get another name on this disk: {e}. Copy the panel into a new folder of the same name first, then byp move again.")),
-        Ok(()) => Err(format!("{full} was empty. Try again with: byp move")),
+        Err(e) => Err(format!("{from} cannot get another name on this disk: {e}. Copy the panel into a new folder of the same name first, then blx move again.")),
+        Ok(()) => Err(format!("{full} was empty. Try again with: blx move")),
     }
 }
 
@@ -953,7 +953,7 @@ fn as_root(compose: Option<&Compose>, database: &str, sql: &str) -> Result<Strin
             c.args(["-c", ASK]).env("HOME", "/root").env_remove("MARIADB_ROOT_PASSWORD").env_remove("MYSQL_ROOT_PASSWORD").current_dir("/");
             c
         }
-        None => return Err("byp does not run as root".into()),
+        None => return Err("blx does not run as root".into()),
     };
     let mut child = command.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().map_err(|e| e.to_string())?;
     child.stdin.take().ok_or("no input")?.write_all(sql.as_bytes()).map_err(|e| e.to_string())?;
@@ -989,7 +989,7 @@ fn make_copy(work: &mut Work, plan: &Plan, at: &Access) -> Result<Copy, String> 
     let there = |sql: &str| as_panel(old, &format!("{sql} = '{name}'")).map_err(|why| format!("The database could not be asked: {why}"));
     if there("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name")? != "0" {
         if there("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema")? != "0" {
-            return Err(format!("There is a database {name} with something in it that byp has no notes about. If nobody needs it, delete it: DROP DATABASE {name};"));
+            return Err(format!("There is a database {name} with something in it that blx has no notes about. If nobody needs it, delete it: DROP DATABASE {name};"));
         }
         work.j.copy = Some(copy.clone());
         work.save()?;
@@ -1017,14 +1017,14 @@ fn make_copy(work: &mut Work, plan: &Plan, at: &Access) -> Result<Copy, String> 
     }
     work.j.copy = None;
     work.save()?;
-    Err(format!("The rehearsal needs a second, empty database, and the panel's user may not make one. Run this as the administrator of the database, then byp move again:\n    {}\nIt is deleted when the move is done", lines.replace('\n', "\n    ")))
+    Err(format!("The rehearsal needs a second, empty database, and the panel's user may not make one. Run this as the administrator of the database, then blx move again:\n    {}\nIt is deleted when the move is done", lines.replace('\n', "\n    ")))
 }
 
 fn drop_copy(old: &Panel, copy: &Copy, compose: Option<&Compose>) -> Result<(), String> {
     // Whatever stands in the journal, nothing with another name is ever dropped.
-    let Some(rest) = copy.name.strip_prefix("bypcopy") else { return Err("that is not a copy byp made".into()) };
+    let Some(rest) = copy.name.strip_prefix("bypcopy") else { return Err("that is not a copy blx made".into()) };
     if rest.len() != 8 || !rest.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("that is not a copy byp made".into());
+        return Err("that is not a copy blx made".into());
     }
     let sql = format!("DROP DATABASE IF EXISTS {}", copy.name);
     if copy.by == "root" {
@@ -1193,7 +1193,7 @@ fn switch(work: &mut Work, plan: &Plan, ui: &mut Ui) -> Done {
             ui.busy("Bringing the old panel back");
             match bring_back(work, ui) {
                 Ok(_) => Err(format!("{} The old panel runs again, as it was.{}", ended(&why), off.map(|t: Instant| format!(" It was off for {}.", span(t.elapsed()))).unwrap_or_default())),
-                Err(back) => Err(format!("{} Going back did not work either: {} Try it again: byp move back", ended(&why), ended(&back))),
+                Err(back) => Err(format!("{} Going back did not work either: {} Try it again: blx move back", ended(&why), ended(&back))),
             }
         }
     }
@@ -1202,7 +1202,7 @@ fn switch(work: &mut Work, plan: &Plan, ui: &mut Ui) -> Done {
 fn settled(work: &Work, plan: &Plan, ui: &mut Ui, gone: Duration) -> Done {
     ui.step(Dot::Good, "Panel", &format!("{} is now {}. It was off for {}", plan.from, plan.to, span(gone)));
     if !plan.tried {
-        ui.step(Dot::Care, "Version", &format!("this byp was not tried with {}. Get the newest: byp self-update", plan.to));
+        ui.step(Dot::Care, "Version", &format!("this blx was not tried with {}. Get the newest: blx self-update", plan.to));
     }
     ui.line("");
     let kept = work.dir.join(work.j.dump.as_ref().map_or("", |d| &d.file));
@@ -1211,9 +1211,9 @@ fn settled(work: &Work, plan: &Plan, ui: &mut Ui, gone: Duration) -> Done {
     } else {
         ui.line(&format!("The database as it was is in {}.", kept.display()));
     }
-    ui.line(&format!("Byteprint's page, all extensions and the theme Roost come in one step: {}", ui.cmd("byp admin")));
+    ui.line(&format!("Bloxent's page, all extensions and the theme Roost come in one step: {}", ui.cmd("blx admin")));
     ui.line("Nests are tags now: look through Admin, Eggs once. Billing systems that ask for nests need their newest version.");
-    ui.line(&format!("If something is not right: {}. When all is well: {}", ui.cmd("byp move back"), ui.cmd("byp move away")));
+    ui.line(&format!("If something is not right: {}. When all is well: {}", ui.cmd("blx move back"), ui.cmd("blx move away")));
     Ok(json!({"moved": true, "from": plan.from, "to": plan.to, "off_seconds": gone.as_secs(), "old": work.j.old, "copy": kept}))
 }
 
@@ -1264,7 +1264,7 @@ fn switching(work: &mut Work, plan: &Plan, ui: &mut Ui, off: &mut Option<Instant
         return Err(format!("The new panel reads something differently: {}", unlike.join(", ")));
     }
     inside(&new.with(safe(Some(&real))), if docker { "" } else { &secret })?;
-    // Another byp that finds the new panel must not begin with it before all is settled.
+    // Another blx that finds the new panel must not begin with it before all is settled.
     let _hold: Option<Hold> = if docker { None } else { new.hold()? };
     work.step(Step::Swapping)?;
     ui.busy("Switching");
@@ -1386,7 +1386,7 @@ impl<W: Write> Write for Kept<W> {
     }
 }
 
-/// A copy of the database in byp's own folder, readable for nobody else, and checked by reading it once more.
+/// A copy of the database in blx's own folder, readable for nobody else, and checked by reading it once more.
 fn keep(work: &Work, panel: &Panel, name: &str) -> Result<Dump, String> {
     let time = now();
     let file = copy_file(name, time);
@@ -1487,7 +1487,7 @@ fn bring_back(work: &mut Work, ui: &mut Ui) -> Result<Value, String> {
     if work.j.touched {
         let dump = work.j.dump.as_ref().ok_or("The notes name no safety copy of the database.")?;
         if file_sum(&work.dir.join(&dump.file))? != dump.sum {
-            return Err(format!("The safety copy {} is not as byp wrote it, so nothing was changed.", work.dir.join(&dump.file).display()));
+            return Err(format!("The safety copy {} is not as blx wrote it, so nothing was changed.", work.dir.join(&dump.file).display()));
         }
     }
     let docker = work.j.compose.is_some();
@@ -1559,7 +1559,7 @@ fn bring_back(work: &mut Work, ui: &mut Ui) -> Result<Value, String> {
         left
     };
     for file in &left {
-        ui.step(Dot::Care, "File", &format!("{file} was changed since, so byp left it alone. It works with both panels"));
+        ui.step(Dot::Care, "File", &format!("{file} was changed since, so blx left it alone. It works with both panels"));
     }
     let here = work.here();
     let _ = here.sh("exec php -d display_errors=0 -r \"$1\"", &[FORGET], &[], true);
@@ -1570,7 +1570,7 @@ fn bring_back(work: &mut Work, ui: &mut Ui) -> Result<Value, String> {
     work.j.live = false;
     work.step(Step::Returned)?;
     if work.unnoted == Some(true) {
-        ui.step(Dot::Care, "Room", &format!("byp could not write down that the old panel is back. Make room for {}, then once more: byp move back", work.dir.display()));
+        ui.step(Dot::Care, "Room", &format!("blx could not write down that the old panel is back. Make room for {}, then once more: blx move back", work.dir.display()));
     }
     Ok(json!({"back": true, "version": work.j.from}))
 }
@@ -1616,11 +1616,11 @@ fn stay_new(work: &mut Work, before: Journal, why: &str) -> String {
     settle_folder(&work.dir.join("journal.json"));
     let saved = work.save().is_ok();
     if let Some(copy) = left.filter(|_| !saved) {
-        return format!("{} The new panel is whole and stays closed, because byp can write nothing in {} any more, and the copy {} would then look newer than it is.", ended(why), work.dir.display(), copy.display());
+        return format!("{} The new panel is whole and stays closed, because blx can write nothing in {} any more, and the copy {} would then look newer than it is.", ended(why), work.dir.display(), copy.display());
     }
     let open = open_new(work, shut);
     still::closed(None);
-    let noted = if saved { "" } else { " byp could not write that down, so until the next way back it still says that a move was cut off." };
+    let noted = if saved { "" } else { " blx could not write that down, so until the next way back it still says that a move was cut off." };
     match open {
         Ok(()) => format!("{} The old database was not put back, so the new panel {} and has everything it had.{noted}", ended(why), if shut { "is open again" } else { "stays closed, as you had left it," }),
         Err(also) => format!("{} The new panel is whole, and could not be opened again: {}{noted}", ended(why), ended(&also)),
@@ -1744,25 +1744,25 @@ fn back(ui: &mut Ui, place: Option<&str>, wish: &Wish) -> Done {
         }
     }
     strays();
-    // Another byp may be busy in the new panel.
+    // Another blx may be busy in the new panel.
     let here = work.here();
     let hold = if work.j.compose.is_none() && kind(&work.j.panel) == 2 { Some(here.hold()?.ok_or(format!("{BUSY} Nothing was done. Try again when it is ready."))?) } else { None };
     let begun = Instant::now();
     let done = bring_back(&mut work, ui).map_err(|why| {
         let whole = work.j.dump.as_ref().filter(|d| file_sum(&work.dir.join(&d.file)).is_ok_and(|s| s == d.sum));
         let kept = whole.map(|d| format!(" The database as it was is still in {}.", work.dir.join(&d.file).display())).unwrap_or_default();
-        format!("{}{kept} Run it again when that is solved: byp move back", ended(&why))
+        format!("{}{kept} Run it again when that is solved: blx move back", ended(&why))
     })?;
     drop(hold);
     set_aside(&work.dir);
     ui.step(Dot::Good, "Panel", &format!("{} runs again{}. That took {}", work.j.from, if work.j.was_closed { ", closed as you had left it" } else { "" }, span(begun.elapsed())));
     if work.j.later.is_some() || work.j.compose.is_none() {
-        ui.line(&format!("To delete what is left of the new one: {}", ui.cmd("byp move away")));
+        ui.line(&format!("To delete what is left of the new one: {}", ui.cmd("blx move away")));
     }
     Ok(done)
 }
 
-/// byp's notes about the extensions of 2.x do not fit the next one.
+/// blx's notes about the extensions of 2.x do not fit the next one.
 fn set_aside(dir: &Path) {
     let above = dir.parent().unwrap_or(dir);
     for name in ["points", "memory.json", "fits.json"] {
@@ -1773,7 +1773,7 @@ fn set_aside(dir: &Path) {
 }
 
 fn away(ui: &mut Ui, place: Option<&str>, wish: &Wish) -> Done {
-    let (dir, j) = meant(place).map_err(|why| if why.contains("nothing to go back") { "byp has not moved a panel here, so there is nothing to delete.".to_string() } else { why })?;
+    let (dir, j) = meant(place).map_err(|why| if why.contains("nothing to go back") { "blx has not moved a panel here, so there is nothing to delete.".to_string() } else { why })?;
     if j.cut_off() {
         return Err(j.words(&dir));
     }
@@ -1791,7 +1791,7 @@ fn away(ui: &mut Ui, place: Option<&str>, wish: &Wish) -> Done {
         // The new one may be there only in part.
         let right = if *folder == j.old { kind(folder) == 1 } else { kind(folder) != 1 };
         if !folder.starts_with(&format!("{}-", j.panel)) || !right {
-            return Err(format!("{folder} is not the panel byp put there, so nothing was deleted. Look at it yourself."));
+            return Err(format!("{folder} is not the panel blx put there, so nothing was deleted. Look at it yourself."));
         }
         if mounts.lines().filter_map(|l| l.split_whitespace().nth(1)).any(|m| m == folder || m.starts_with(&format!("{folder}/"))) {
             return Err(format!("Another disk is mounted in {folder}, so nothing was deleted. Take it out first."));
@@ -1806,10 +1806,10 @@ fn away(ui: &mut Ui, place: Option<&str>, wish: &Wish) -> Done {
     }
     let points: usize = copies.iter().filter(|c| c.file_name().is_some_and(|n| n.to_string_lossy().starts_with("points-"))).filter_map(|c| fs::read_dir(c).ok()).map(Iterator::count).sum();
     if points > 0 {
-        ui.step(Dot::Care, "Points", &format!("{} of byp from the 2.x that was tried, with the extensions in them", crate::ops::count(points, "restore point")));
+        ui.step(Dot::Care, "Points", &format!("{} of blx from the 2.x that was tried, with the extensions in them", crate::ops::count(points, "restore point")));
     }
     if wish.look {
-        ui.line("byp move away would delete these. Nothing was deleted.");
+        ui.line("blx move away would delete these. Nothing was deleted.");
         return Ok(json!({"deleted": false}));
     }
     if !ui.can_ask() {
@@ -1833,7 +1833,7 @@ fn away(ui: &mut Ui, place: Option<&str>, wish: &Wish) -> Done {
     Ok(json!({"deleted": true}))
 }
 
-/// Gets the image and a container from it that does nothing but wait for byp's commands. It has the volumes and settings of the panel.
+/// Gets the image and a container from it that does nothing but wait for blx's commands. It has the volumes and settings of the panel.
 fn prepare_docker(work: &mut Work, plan: &Plan, ui: &mut Ui) -> Result<(), String> {
     let image = format!("{IMAGE}:v{}", plan.to);
     ui.busy(&format!("Getting {image}"));
@@ -1848,7 +1848,7 @@ fn prepare_docker(work: &mut Work, plan: &Plan, ui: &mut Ui) -> Result<(), Strin
 }
 
 /// Lets the start of 2.x do to a copy of nginx's settings what it will do to the real ones, and prints why nginx refuses that, if it does.
-/// The real ones are on a volume that the running panel uses too, so nothing here writes to them. A start byp does not know is not judged.
+/// The real ones are on a volume that the running panel uses too, so nothing here writes to them. A start blx does not know is not judged.
 const NGINX_LATER: &str = r#"s=/app/.github/docker/entrypoint.sh a='if [ ! -f /etc/nginx/http.d/panel.conf ]; then'
 grep -qxF "$a" "$s" && grep -qx 'nginx -t' "$s" && d=$(mktemp -d) || exit 0
 trap 'rm -rf "${d:?}"' EXIT
@@ -1932,12 +1932,12 @@ fn only_inside(mounts: &[Mount]) -> bool {
     unmounted(mounts).iter().any(|(target, _)| *target == "/app/storage/app")
 }
 
-/// One of those copies, if it is as byp wrote it.
+/// One of those copies, if it is as blx wrote it.
 fn kept(work: &Work, name: &str) -> Result<Vec<u8>, String> {
     let path = work.dir.join(name);
     let one = work.j.files.iter().find(|f| f.file == name).ok_or_else(|| format!("The notes do not name the copy {}", path.display()))?;
     let bytes = fs::read(&path).map_err(|e| format!("The copy of the panel's own files, {}, cannot be read: {e}", path.display()))?;
-    if sum(&bytes) == one.sum { Ok(bytes) } else { Err(format!("The copy of the panel's own files, {}, is not as byp wrote it", path.display())) }
+    if sum(&bytes) == one.sum { Ok(bytes) } else { Err(format!("The copy of the panel's own files, {}, is not as blx wrote it", path.display())) }
 }
 
 /// What makes a file the same: kind, owner, group, rights, where a link leads, and what is in it.
@@ -2012,7 +2012,7 @@ fn swap_docker(work: &mut Work, plan: &Plan) -> Result<(), String> {
     let mounts = Panel::at(Place::Docker(compose.container.clone()), None, None).mounts().ok_or("Docker does not say which folders the panel has.")?.0;
     // Only beside folders that are there already. Named volumes are somebody's own order.
     let more: Vec<(String, String)> = if mounts.iter().any(|m| m.kind == "bind" && m.target.trim_end_matches('/') == "/app/var") { unmounted(&mounts).into_iter().map(|(to, from)| (from.replace('\\', "/"), to.to_string())).collect() } else { Vec::new() };
-    // The panel works without it, and byp doctor says so then.
+    // The panel works without it, and blx doctor says so then.
     let _ = compress(work);
     let both = if more.is_empty() { None } else { with_volumes(&new, &compose.service, &more) };
     work.edit(Path::new(&file), &text, both.as_ref().unwrap_or(&new))?;
@@ -2040,7 +2040,7 @@ fn back_docker(work: &mut Work, ui: &mut Ui) -> Result<Panel, String> {
     }
     if work.j.touched || work.j.files_pending {
         stop_container(work)?;
-        // A load that a killed byp left behind ends with its container.
+        // A load that a killed blx left behind ends with its container.
         helper(work, &format!("{IMAGE}:v{}", work.j.to))?;
         return Ok(work.new_panel());
     }
@@ -2305,7 +2305,7 @@ mod tests {
         let panel = Panel::at(Place::Host("/nowhere".into()), None, None);
         for name in ["panel", "bypcopy", "bypcopy1234567", "bypcopy1234567x", "bypcopy12345678; DROP DATABASE panel"] {
             let copy = Copy { name: name.into(), by: "panel".into(), user: String::new() };
-            assert_eq!(drop_copy(&panel, &copy, None).unwrap_err(), "that is not a copy byp made", "{name}");
+            assert_eq!(drop_copy(&panel, &copy, None).unwrap_err(), "that is not a copy blx made", "{name}");
         }
         assert!(copy_name("/var/www/pterodactyl").len() == 15);
         assert_eq!(quoted("pterodactyl@127.0.0.1").as_deref(), Some("'pterodactyl'@'127.0.0.1'"));

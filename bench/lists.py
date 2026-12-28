@@ -1,7 +1,7 @@
-"""Extension lists from end to end, without a panel. Usage: python lists.py <byp> [folder for temporary files]
+"""Extension lists from end to end, without a panel. Usage: python lists.py <blx> [folder for temporary files]
 
-A folder of packages becomes a list, a small web server on this machine offers it, and byp reads it.
-For update, doctor and "does it fit" a pretend panel answers: a folder and a script called php. It shows that byp says
+A folder of packages becomes a list, a small web server on this machine offers it, and blx reads it.
+For update, doctor and "does it fit" a pretend panel answers: a folder and a script called php. It shows that blx says
 the right thing, not that a real panel does it."""
 import functools
 import hashlib
@@ -17,7 +17,7 @@ import threading
 import time
 import zipfile
 
-BYP = str(pathlib.Path(sys.argv[1]).resolve())
+BLX = str(pathlib.Path(sys.argv[1]).resolve())
 ROOT = pathlib.Path(tempfile.mkdtemp(prefix="byp-lists-", dir=sys.argv[2] if len(sys.argv) > 2 else None))
 SHOP = ROOT / "shop"
 PANEL = ROOT / "panel"
@@ -27,9 +27,9 @@ start = time.time()
 
 
 def run(*args, panel=False, plain=False):
-    env = {**os.environ, "BYP_HOME": str(ROOT / "home"), "BYP_PANEL": str(PANEL if panel else ROOT / "nothing"), "PATH": f"{ROOT / 'bin'}{os.pathsep}{os.environ['PATH']}"}
-    env.pop("BYP_DIRECTORY", None)
-    r = subprocess.run([BYP, *map(str, args), *([] if plain else ["--json"])], capture_output=True, text=True, encoding="utf-8", env=env, stdin=subprocess.DEVNULL, timeout=60)
+    env = {**os.environ, "BLX_HOME": str(ROOT / "home"), "BLX_PANEL": str(PANEL if panel else ROOT / "nothing"), "PATH": f"{ROOT / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+    env.pop("BLX_DIRECTORY", None)
+    r = subprocess.run([BLX, *map(str, args), *([] if plain else ["--json"])], capture_output=True, text=True, encoding="utf-8", env=env, stdin=subprocess.DEVNULL, timeout=60)
     if plain:
         return r.returncode, r.stdout + r.stderr
     try:
@@ -76,16 +76,16 @@ LOG = "# Changelog\n\n## 1.1.0 - 2026-12-20\n\n- Remembers \x1b[31mthe colour\n\
 
 # Writing a list
 c, r = run("make-list", SHOP)
-check("an empty folder says what to do", c == 1 and "byp package" in r["error"] and not (SHOP / "list.json").exists(), r)
-package("notes-1.0.0.byp", "notes", "1.0.0", {"CHANGELOG.md": LOG}, website="https://example.com/notes", source="javascript:alert(1)", license="MIT", keywords=["paper", "write"])
-shutil.copy(SHOP / "notes-1.0.0.byp", SHOP / "notes-1.0.0.pteroext")
-package("night-1.0.0.byp", "night", "1.0.0", type="theme", requires={"panel": "^3.0"})
+check("an empty folder says what to do", c == 1 and "blx package" in r["error"] and not (SHOP / "list.json").exists(), r)
+package("notes-1.0.0.blx", "notes", "1.0.0", {"CHANGELOG.md": LOG}, website="https://example.com/notes", source="javascript:alert(1)", license="MIT", keywords=["paper", "write"])
+shutil.copy(SHOP / "notes-1.0.0.blx", SHOP / "notes-1.0.0.pteroext")
+package("night-1.0.0.blx", "night", "1.0.0", type="theme", requires={"panel": "^3.0"})
 c, r = run("make-list", SHOP, "--dry-run")
 check("a dry run writes nothing", c == 0 and not (SHOP / "list.json").exists(), r)
 c, r = run("make-list", SHOP)
 check("writes a list", c == 0 and r["data"]["extensions"] == 2 and r["data"]["versions"] == 2, r)
 e = entry("notes", "1.0.0")
-check("with what is in the package", e["sha256"] == hashlib.sha256((SHOP / e["file"]).read_bytes()).hexdigest() and e["file"] == "notes-1.0.0.byp" and e["panel"] == "^2.0"
+check("with what is in the package", e["sha256"] == hashlib.sha256((SHOP / e["file"]).read_bytes()).hexdigest() and e["file"] == "notes-1.0.0.blx" and e["panel"] == "^2.0"
       and e["author"] == "Bench" and e["license"] == "MIT" and e["keywords"] == ["paper", "write"] and e["website"] == "https://example.com/notes", e)
 check("notes come from CHANGELOG.md, a bad link does not come along", e["notes"] == "- First version" and "source" not in e, e)
 check("a theme is a theme", entry("night", "1.0.0")["type"] == "theme")
@@ -94,7 +94,7 @@ listed = read()
 entry("notes", "1.0.0", listed).update(notes="Written by hand", keywords=["mine"], date="2026-01-02", own="stays")
 listed["kits"] = [{"id": "starter", "name": "Starter", "extensions": ["notes", "missing"]}]
 write(listed)
-package("notes-1.1.0.byp", "notes", "1.1.0", {"CHANGELOG.md": LOG})
+package("notes-1.1.0.blx", "notes", "1.1.0", {"CHANGELOG.md": LOG})
 c, r = run("make-list", SHOP)
 e, new = entry("notes", "1.0.0"), entry("notes", "1.1.0")
 check("keeps what was written by hand", c == 0 and (e["notes"], e["keywords"], e["date"], e["own"]) == ("Written by hand", ["mine"], "2026-01-02", "stays") and read()["kits"] == listed["kits"], e)
@@ -104,11 +104,11 @@ before = (SHOP / "list.json").read_bytes()
 c, r = run("make-list", SHOP)
 check("a second time changes nothing", c == 0 and r["data"]["changed"] is False and (SHOP / "list.json").read_bytes() == before, r)
 
-package("other.byp", "notes", "1.1", {"x.txt": "other"})
+package("other.blx", "notes", "1.1", {"x.txt": "other"})
 c, r = run("make-list", SHOP)
 check("two files with one version are refused", c == 1 and "different files" in steps(r) and (SHOP / "list.json").read_bytes() == before, r)
-(SHOP / "other.byp").unlink()
-for name, files, says in [("escapes.byp", {"../x": "x"}, "outside"), ("two words.byp", {}, "Rename"), ("paints.byp", {"dist/client.css": "button { color: red }"}, "change how your panel looks")]:
+(SHOP / "other.blx").unlink()
+for name, files, says in [("escapes.blx", {"../x": "x"}, "outside"), ("two words.blx", {}, "Rename"), ("paints.blx", {"dist/client.css": "button { color: red }"}, "change how your panel looks")]:
     package(name, "bad", "1.0.0", files, ui={"entry": "dist/client.js"})
     c, r = run("make-list", SHOP)
     check(f"refuses {name}", c == 1 and says in steps(r) and (SHOP / "list.json").read_bytes() == before, r)
@@ -118,7 +118,7 @@ c, r = run("make-list", SHOP)
 check("never writes over a list it cannot read", c == 1 and "line 1" in r["error"] and (SHOP / "list.json").read_text(encoding="utf-8") == "{ broken", r)
 (SHOP / "list.json").write_bytes(before)
 c, r = run("list", "make", SHOP)
-check("byp list make leads to the right command", c == 2 and "byp make-list" in r["error"], r)
+check("blx list make leads to the right command", c == 2 and "blx make-list" in r["error"], r)
 
 
 # Reading it over the network
@@ -131,14 +131,14 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", "http://example.test/list.json")
             self.end_headers()
-        elif self.path in ("/huge.json", "/huge.byp"):
+        elif self.path in ("/huge.json", "/huge.blx"):
             self.send_response(200)
             self.end_headers()
             try:
                 for _ in range(60):
                     self.wfile.write(b" " * (1 << 20))
             except OSError:
-                pass  # byp stops reading, which is the point.
+                pass  # blx stops reading, which is the point.
         else:
             super().do_GET()
 
@@ -160,9 +160,9 @@ check("without a list it says so", c == 1 and "--directory" in r["error"], r)
 c, r = run("show", "notes", *D)
 check("show works without a panel", c == 0 and r["data"]["version"] == "1.1.0" and [v["version"] for v in r["data"]["versions"]] == ["1.1.0", "1.0.0"] and r["data"]["fits"] is None, r)
 c, r = run("show", "notes", *D, plain=True)
-check("show for people", c == 0 and "Remembers the colour" in r and "not checked" in r and "byp install notes" in r, r)
+check("show for people", c == 0 and "Remembers the colour" in r and "not checked" in r and "blx install notes" in r, r)
 c, r = run("show", "nothing", *D)
-check("show explains a name that is not there", c == 1 and "byp search" in r["error"], r)
+check("show explains a name that is not there", c == 1 and "blx search" in r["error"], r)
 
 # A pretend panel
 for folder in ("config", "storage", "extensions/notes"):
@@ -200,7 +200,7 @@ c, r = run("update", "--dry-run", *D, panel=True)
 check("a withdrawn version is no update", c == 0 and r["data"]["updated"] == [], r)
 c, r = run("install", "notes", "--dry-run", *D, panel=True)
 check("install takes the newest good one", c == 0 and r["data"]["version"] == "1.0.0", r)
-c, r = run("install", SHOP / "notes-1.1.0.byp", "--dry-run", *D, panel=True)
+c, r = run("install", SHOP / "notes-1.1.0.blx", "--dry-run", *D, panel=True)
 check("nor does it come in from a file", c == 1 and "Loses your notes. It was not installed" in r["error"], r)
 listed = read()
 entry("notes", "1.0.0", listed)["withdrawn"] = True
@@ -210,26 +210,26 @@ check("nothing is installed when all are withdrawn", c == 1 and "withdrawn" in r
 c, r = run("search", "notes", *D)
 check("search leaves it out", c == 0 and r["data"]["found"] == [], r)
 c, r = run("show", "notes", *D, plain=True)
-check("show says why", c == 0 and "withdrawn: Loses your notes" in r and "byp install" not in r and "\x1b" not in r, r)
+check("show says why", c == 0 and "withdrawn: Loses your notes" in r and "blx install" not in r and "\x1b" not in r, r)
 c, r = run("update", "--dry-run", *D, panel=True)
-check("update names the installed one", c == 0 and r["data"]["withdrawn"] == [{"id": "notes", "version": "1.0.0", "reason": "no reason given", "command": "byp off notes"}], r)
+check("update names the installed one", c == 0 and r["data"]["withdrawn"] == [{"id": "notes", "version": "1.0.0", "reason": "no reason given", "command": "blx off notes"}], r)
 c, r = run("doctor", *D, panel=True)
-check("doctor names it too", c == 0 and any(f["command"] == "byp off notes" and "withdrawn" in f["reason"] for f in r["data"]["fixes"]), r)
+check("doctor names it too", c == 0 and any(f["command"] == "blx off notes" and "withdrawn" in f["reason"] for f in r["data"]["fixes"]), r)
 c, r = run("doctor", "--directory", f"{WEB}/none.json", panel=True)
 check("doctor goes on without the list", c == 0 and "404" in steps(r) and r["data"]["healthy"], r)
-(SHOP / "notes-1.1.0.byp").write_bytes(b"broken")
+(SHOP / "notes-1.1.0.blx").write_bytes(b"broken")
 c, r = run("make-list", SHOP)
 check("a broken withdrawn package holds nothing up", c == 0 and "Loses" in entry("notes", "1.1.0")["withdrawn"], r)
-(SHOP / "notes-1.1.0.byp").unlink()
+(SHOP / "notes-1.1.0.blx").unlink()
 c, r = run("make-list", SHOP)
 check("a withdrawn version stays without its file", c == 0 and "Loses" in entry("notes", "1.1.0")["withdrawn"], r)
-(SHOP / "night-1.0.0.byp").unlink()
+(SHOP / "night-1.0.0.blx").unlink()
 c, r = run("make-list", SHOP)
-check("one without a file goes, and it says so", c == 0 and "night-1.0.0.byp is not in the folder" in steps(r) and [e["id"] for e in read()["extensions"]] == ["notes", "notes"], r)
+check("one without a file goes, and it says so", c == 0 and "night-1.0.0.blx is not in the folder" in steps(r) and [e["id"] for e in read()["extensions"]] == ["notes", "notes"], r)
 
 # Lists that mean harm
-package("good.byp", "good", "1.0.0")
-good = {"id": "good", "version": "1.0.0", "file": "good.byp", "sha256": hashlib.sha256((SHOP / "good.byp").read_bytes()).hexdigest()}
+package("good.blx", "good", "1.0.0")
+good = {"id": "good", "version": "1.0.0", "file": "good.blx", "sha256": hashlib.sha256((SHOP / "good.blx").read_bytes()).hexdigest()}
 H = ("--directory", f"{WEB}/harm.json")
 write({"format": 1, "extensions": [{**good, "name": "Go\x1b]0;owned\x07od\u202e", "author": "\x1b[31mAnn\r", "description": "x\ny\x9b", "website": "javascript:alert(1)", "source": "https://example.com@evil.test/",
                                     "notes": "one\x1b[2J\ntwo" + "\nmore" * 500, "keywords": ["\x07" * 9, 5, "k" * 999], "icon": "../../icon.png", "date": "2026-1\x1b", "panel": "^2\x1b[0m"},
@@ -240,8 +240,8 @@ for command in (["search"], ["show", "good"], ["kit"]):
     check(f"{command[0]} shows nothing hidden", c == 0 and not any(h in r for h in hidden) and not any(w in r for w in ("javascript", "evil.test", "etc")) and len(r) < 6000, repr(r))
 c, r = run("show", "good", *H)
 check("nor does its JSON", c == 0 and r["data"]["website"] is None and r["data"]["source"] is None and r["data"]["icon"] is None and r["data"]["date"] is None, r)
-for name, change, says in [("a wrong hash", {"sha256": "0" * 64}, "not the listed one"), ("a path with ..", {"file": "../good.byp"}, "may not use"), ("a file on this machine", {"file": "file:///etc/passwd"}, "may not use"),
-                           ("plain http elsewhere", {"file": "http://example.test/good.byp"}, "may not use"), ("a huge file", {"file": "huge.byp"}, "too large"), ("a missing file", {"file": "gone.byp"}, "404")]:
+for name, change, says in [("a wrong hash", {"sha256": "0" * 64}, "not the listed one"), ("a path with ..", {"file": "../good.blx"}, "may not use"), ("a file on this machine", {"file": "file:///etc/passwd"}, "may not use"),
+                           ("plain http elsewhere", {"file": "http://example.test/good.blx"}, "may not use"), ("a huge file", {"file": "huge.blx"}, "too large"), ("a missing file", {"file": "gone.blx"}, "404")]:
     write({"format": 1, "extensions": [{**good, **change}]}, "harm.json")
     c, r = run("install", "good", "--dry-run", *H, panel=True)
     check(f"refuses {name}", c == 1 and says in r["error"], r)

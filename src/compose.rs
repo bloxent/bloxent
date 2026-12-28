@@ -35,7 +35,7 @@ fn split(list: &str) -> Vec<String> {
 }
 
 impl Compose {
-    /// The compose project of a container, or why byp cannot move it.
+    /// The compose project of a container, or why blx cannot move it.
     pub fn of(container: &str) -> Result<Self, String> {
         let ask = r#"{"labels": {{json .Config.Labels}}, "image": {{json .Config.Image}}, "id": {{json .Image}}}"#;
         let got = docker().args(["inspect", "--type", "container", "--format", ask, container]).output().map_err(|e| format!("Docker does not answer: {e}."))?;
@@ -58,13 +58,13 @@ impl Compose {
             id: about.id,
         };
         if one.project.is_empty() || one.service.is_empty() || one.files.is_empty() {
-            return Err("the container was not started from a compose file. byp needs one, because a new version means a new container. Write the panel into a compose file first.".into());
+            return Err("the container was not started from a compose file. blx needs one, because a new version means a new container. Write the panel into a compose file first.".into());
         }
         if one.image.split(['@', ':']).next().is_none_or(|i| i != IMAGE) {
-            return Err(format!("it runs the image {}. byp knows the way only for {IMAGE}.", plain(&one.image)));
+            return Err(format!("it runs the image {}. blx knows the way only for {IMAGE}.", plain(&one.image)));
         }
         if let Some(gone) = one.files.iter().chain(&one.values).find(|f| !Path::new(f).is_file()) {
-            return Err(format!("its compose file {} is not here. Run byp on the machine and with the user the panel was started with.", plain(gone)));
+            return Err(format!("its compose file {} is not here. Run blx on the machine and with the user the panel was started with.", plain(gone)));
         }
         docker().args(["compose", "version"]).stdout(Stdio::null()).stderr(Stdio::null()).status().ok().filter(std::process::ExitStatus::success).ok_or("the command docker compose is missing on this machine.")?;
         Ok(one)

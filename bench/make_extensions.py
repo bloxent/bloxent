@@ -1,4 +1,4 @@
-"""Builds the test extensions into bench/extensions/*.byp (plain zips, same bytes every time)."""
+"""Builds the test extensions into bench/extensions/*.blx (plain zips, same bytes every time)."""
 import json
 import pathlib
 import zipfile
@@ -28,7 +28,7 @@ def build(name, i, version="1.0.0", files=None, manifest=None, src=None, raw=Non
          "routes/client.php": "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\n"
          f"Route::get('/status', fn () => ['extension' => '{i}', 'version' => '{version}'])->name('status');\n"}
     f.update(files or {})
-    with zipfile.ZipFile(OUT / f"{name}.byp", "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(OUT / f"{name}.blx", "w", zipfile.ZIP_DEFLATED) as z:
         for path in sorted(f):
             z.writestr(zipfile.ZipInfo(path, (2026, 1, 1, 0, 0, 0)), f[path], zipfile.ZIP_DEFLATED)
 
@@ -64,7 +64,7 @@ build("clean-style", "clean-style", manifest=ui("cs"), files={"dist/client.js": 
       "@layer utilities{.cs\\:flex{display:flex}}.cs-card{color:var(--foreground)}.cs-card button:hover{opacity:.9}@media (width>=40rem){.cs-card{padding:1rem}}"})
 build("repaints", "repaints", manifest=ui("rp"), files={"dist/client.js": JS, "dist/client.css":
       "button{background:red!important}:root{--primary:#f00}.rp-card{color:red}body .card,.rp-x{border:0}"})
-with zipfile.ZipFile(OUT / "escapes.byp", "w") as z:
+with zipfile.ZipFile(OUT / "escapes.blx", "w") as z:
     z.writestr("extension.json", "{}")
     z.writestr("../../outside.php", "<?php")
-print(len(list(OUT.glob("*.byp"))), "packages")
+print(len(list(OUT.glob("*.blx"))), "packages")

@@ -199,7 +199,7 @@ try {
     }
     array_map(unlink(...), glob('/tmp/st*') ?: []);
 }
-$left = glob('/tmp/byp*') ?: [];
+$left = glob('/tmp/blx*') ?: [];
 $is('nothing left in /tmp', $left, []);
 echo "$right right, $wrong wrong\n";
 exit($wrong === 0 ? 0 : 1);

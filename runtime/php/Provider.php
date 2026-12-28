@@ -14,12 +14,14 @@ use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Pterodactyl\Services\Extensions\ExtensionSettingDefinition;
 use Pterodactyl\Services\Extensions\ExtensionSettingsDefinition;
 
-/** Made by Byteprint from conf.yml. Change conf.yml, not this file. */
+/** Made by Bloxent from conf.yml. Change conf.yml, not this file. */
 class Provider extends ExtensionProvider
 {
     public function register(): void
     {
         $this->app->singleton(Library::class, fn ($app) => new Library($app->make(ExtensionRepository::class), '__ID__', $this->extensionPath()));
+        // Asked for by its new name it is the same one, not a second.
+        $this->app->alias(Library::class, 'Bloxent\Runtime\__NS__\Library');
 
         foreach (['' => 'public', '_private' => 'private'] as $kind => $folder) {
             config(['filesystems.disks.byteprint'.$kind.':__ID__' => [
@@ -46,7 +48,7 @@ class Provider extends ExtensionProvider
         $this->loadExtensionTranslations();
         View::composer('ext-__ID__::*', function ($view): void {
             $library = $this->app->make(Library::class);
-            $view->with($view->getData() + ['blueprint' => $library, 'byteprint' => $library, 'root' => '/panel/__ID__']);
+            $view->with($view->getData() + ['blueprint' => $library, 'bloxent' => $library, 'byteprint' => $library, 'root' => '/panel/__ID__']);
         });
 
         // Whether it is at work at a server, and a person who wants it to stop: docs/shared.md.

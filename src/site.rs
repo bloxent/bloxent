@@ -19,7 +19,7 @@ pub enum Found {
     There,
     /// The file as it has to be.
     New(String),
-    /// It is written in a way byp would rather not touch.
+    /// It is written in a way blx would rather not touch.
     Unclear,
 }
 

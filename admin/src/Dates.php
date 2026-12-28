@@ -9,7 +9,7 @@ use RecursiveIteratorIterator;
 /**
  * Gives the published files of the extensions an old date. The panel's web server names no lifetime for them, so a browser keeps each for a tenth
  * of its age and asks again for every new one at every visit. They lie in a folder named after their content and never change there: a new version
- * has a new address. `byp` does the same after each change; this is for what somebody switches on in the panel itself.
+ * has a new address. `blx` does the same after each change; this is for what somebody switches on in the panel itself.
  */
 class Dates
 {

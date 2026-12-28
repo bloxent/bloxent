@@ -9,6 +9,6 @@ Dashboard:
   Serverlist:
     BeforeContent: "Welcome"
 
-# Every place the panel has. All of them: byp parts places
+# Every place the panel has. All of them: blx parts places
 # Places:
 #   server.backups.before: "Welcome"

@@ -5,7 +5,7 @@ namespace Byteprint\Runtime\__NS__;
 use Illuminate\Support\Str;
 use Pterodactyl\Services\Extensions\ExtensionJobProgress;
 
-/** One running job, from $byteprint->job(). */
+/** One running job, from $bloxent->job(). */
 final class Job
 {
     /** @param array<string, mixed> $report What everybody is told, see docs/shared.md. */
@@ -13,7 +13,7 @@ final class Job
     {
     }
 
-    /** Give this to your queued job and take it up there again with $byteprint->findJob(). */
+    /** Give this to your queued job and take it up there again with $bloxent->findJob(). */
     public function id(): string
     {
         return $this->report['job'];

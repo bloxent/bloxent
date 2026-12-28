@@ -1,4 +1,4 @@
-// Made by Byteprint from conf.yml. Change conf.yml, not this file.
+// Made by Bloxent from conf.yml. Change conf.yml, not this file.
 import { createElement as h, useEffect, useRef } from 'react';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
 import { http } from '@pterodactyl/sdk';

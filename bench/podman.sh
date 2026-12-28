@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# The panel run by the real Podman, itself inside a throwaway container, and byp beside it. Needs release/.
+# The panel run by the real Podman, itself inside a throwaway container, and blx beside it. Needs release/.
 # Usage: bash bench/podman.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 export MSYS_NO_PATHCONV=1
 box=byp-fresh-podman
-panel=${BYP_PANEL_IMAGE:-ghcr.io/pterodactyl/panel:v2.0.0}
+panel=${BLX_PANEL_IMAGE:-ghcr.io/pterodactyl/panel:v2.0.0}
 docker rm -f -v "$box" >/dev/null 2>&1 || true
 trap 'docker rm -f -v "$box" >/dev/null 2>&1 || true' EXIT
 # Only the rights Podman needs for its own containers, nothing of this machine.

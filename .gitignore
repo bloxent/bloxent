@@ -1,6 +1,6 @@
 /target
 /bench/extensions
 /release/
-*.byp
+*.blx
 *.pteroext
 __pycache__/

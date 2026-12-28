@@ -9,14 +9,14 @@ use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Throwable;
 
 /**
- * The extension list byp uses. The panel asks for it at most every six hours, and only when an administrator opens the page or wants updates at night; a picture once a week.
+ * The extension list blx uses. The panel asks for it at most every six hours, and only when an administrator opens the page or wants updates at night; a picture once a week.
  * Kept in files, because pictures have no place in the memory of a cache server.
  */
 class Shelf
 {
     public const int PICTURE = 1048576;
 
-    private const string LIST = 'https://raw.githubusercontent.com/byteprinthq/list/main/list.json';
+    private const string LIST = 'https://raw.githubusercontent.com/bloxent/list/main/extensions.json';
 
     private const int LARGEST = 2097152;
 
@@ -77,7 +77,7 @@ class Shelf
         if (! hash_equals($one['sha256'], hash('sha256', $bytes))) {
             throw new Refused('checksum');
         }
-        $file = tempnam(sys_get_temp_dir(), 'byp');
+        $file = tempnam(sys_get_temp_dir(), 'blx');
         if ($file === false || file_put_contents($file, $bytes) !== strlen($bytes)) {
             throw new Refused('failed', 'Cannot write into '.sys_get_temp_dir().'.');
         }
@@ -120,6 +120,11 @@ class Shelf
     {
         $said = $this->extensions->settings('byteprint')->get('state')['list'] ?? null;
         if (! is_string($said) || $said === '') {
+            return self::LIST;
+        }
+
+        // An older byp noted the list at our old name.
+        if ($said === 'https://raw.githubusercontent.com/byteprinthq/list/main/list.json') {
             return self::LIST;
         }
 
@@ -185,7 +190,7 @@ class Shelf
     /** This page itself, which the list names apart from the others: nobody installs it from the list by name. */
     private function own(mixed $one): array
     {
-        return is_array($one) ? [['id' => 'byteprint', 'name' => 'Byteprint', 'source' => 'https://github.com/byteprinthq/byteprint', ...$one, 'id' => 'byteprint']] : [];
+        return is_array($one) ? [['id' => 'byteprint', 'name' => 'Bloxent', 'source' => 'https://github.com/bloxent/bloxent', ...$one, 'id' => 'byteprint']] : [];
     }
 
     /** Only from where the list itself is, or from GitHub: a list must not send the panel to other machines. */

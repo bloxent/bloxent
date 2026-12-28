@@ -7,7 +7,7 @@ use Illuminate\Contracts\Foundation\Application;
 /**
  * Keeps the line that starts early.php in bootstrap/cache/packages.php, the panel's list of packages. That list is made new by the panel at each
  * start of its container and by `php artisan package:discover`; the first request afterwards puts the line back. The line looks for the file
- * first, so a panel without Byteprint does not notice it.
+ * first, so a panel without Bloxent does not notice it.
  */
 class Quick
 {
@@ -37,7 +37,7 @@ class Quick
             }
             self::put($list, $whole);
         } catch (\Throwable $e) {
-            error_log('[byteprint] '.$e->getMessage());
+            error_log('[bloxent] '.$e->getMessage());
         }
     }
 
@@ -56,7 +56,7 @@ class Quick
             }
             @unlink($app->bootstrapPath('cache/byteprint-extensions.php'));
         } catch (\Throwable $e) {
-            error_log('[byteprint] '.$e->getMessage());
+            error_log('[bloxent] '.$e->getMessage());
         }
     }
 
@@ -64,7 +64,7 @@ class Quick
     public static function put(string $file, string $text): bool
     {
         $folder = dirname($file);
-        if (! is_writable($folder) || ($new = @tempnam($folder, '.byp')) === false) {
+        if (! is_writable($folder) || ($new = @tempnam($folder, '.blx')) === false) {
             return false;
         }
         if (dirname($new) !== $folder || fileowner($new) !== fileowner($folder) || file_put_contents($new, $text) !== strlen($text)

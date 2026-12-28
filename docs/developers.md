@@ -1,6 +1,6 @@
 # Build an extension
 
-You need `byp` and a Pterodactyl v2 panel **for testing** (never the one people use). `byp lab` starts one on
+You need `blx` and a Pterodactyl v2 panel **for testing** (never the one people use). `blx lab` starts one on
 your machine with Docker. You do not need the panel's source code, and for most templates no Node either.
 
 The easiest way, and the one to take if you know Blueprint: [Extensions with conf.yml](conf.md). This page is about
@@ -10,31 +10,31 @@ A new look, or a rebuilt panel: [Build a theme](themes.md).
 
 ## Your first one, in three commands
 
-    byp create my-extension
+    blx create my-extension
     cd my-extension
-    byp dev
+    blx dev
 
-The first line asks what to start from; without a terminal it takes `message`. `byp dev` installs the folder on your test
-panel and does it again after every save; with `--lab` on the practice panel of `byp lab`. Change `dist/client.js`, save,
+The first line asks what to start from; without a terminal it takes `message`. `blx dev` installs the folder on your test
+panel and does it again after every save; with `--lab` on the practice panel of `blx lab`. Change `dist/client.js`, save,
 reload the browser. If a save breaks the panel, the last working version comes back and the terminal says why.
 
 ## The practice panel
 
-    byp lab                     starts it and says its address, name and password
-    byp lab stop                stops it, everything in it stays
-    byp lab remove              takes it away with everything in it, after asking
+    blx lab                     starts it and says its address, name and password
+    blx lab stop                stops it, everything in it stays
+    blx lab remove              takes it away with everything in it, after asking
 
-It is a whole panel in Docker with one server in it, and only your own computer reaches it. A second one beside it has a name: `byp lab --name shop --port 58310`,
-and then `byp dev --lab --name shop`. `--memory 2g` and `--cpus 2` say what it may take at most. Both are remembered.
+It is a whole panel in Docker with one server in it, and only your own computer reaches it. A second one beside it has a name: `blx lab --name shop --port 58310`,
+and then `blx dev --lab --name shop`. `--memory 2g` and `--cpus 2` say what it may take at most. Both are remembered.
 
 ## What there is
 
-`byp sdk` lists what `@pterodactyl/sdk` has: parts, hooks and helpers. `byp sdk table` searches, `byp sdk Button` shows one with all it takes. It needs no
-panel and no internet. `byp parts places` lists the places on the pages.
+`blx sdk` lists what `@pterodactyl/sdk` has: parts, hooks and helpers. `blx sdk table` searches, `blx sdk Button` shows one with all it takes. It needs no
+panel and no internet. `blx parts places` lists the places on the pages.
 
 ## What to start from
 
-`byp create my-extension --template <kind>`
+`blx create my-extension --template <kind>`
 
 | Kind | You get |
 |---|---|
@@ -42,7 +42,7 @@ panel and no internet. `byp parts places` lists the places on the pages.
 | `page` | A page of its own on every server, with a menu entry |
 | `full` | A page with notes: its own API in PHP, a table, a right server owners can give, and words in English and Arabic |
 | `backend` | PHP only |
-| `react` | A page and a message in React and TypeScript, built for you by `byp` |
+| `react` | A page and a message in React and TypeScript, built for you by `blx` |
 | `theme`, `layout` | [A theme](themes.md) |
 
 A finished small example is in [`extensions/announcements`](../extensions/announcements).
@@ -62,7 +62,7 @@ A finished small example is in [`extensions/announcements`](../extensions/announ
 
     "requires": {"panel": "^2.0", "extensions": {"other-extension": "^1.0"}}
 
-`panel` is what `byp ready` tells owners. What you list under `extensions` is installed with yours when
+`panel` is what `blx ready` tells owners. What you list under `extensions` is installed with yours when
 the extension list has it.
 
 ## Showing something
@@ -81,11 +81,11 @@ export default definePterodactylExtension({
 ```
 
 `h(Card, { title: 'Hello' }, 'It works.')` is what `<Card title="Hello">It works.</Card>` becomes. If you
-prefer JSX or TypeScript, start with `--template react`: `byp dev` and `byp package` build it for you.
+prefer JSX or TypeScript, start with `--template react`: `blx dev` and `blx package` build it for you.
 
 **You can import:** `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`,
 `@tanstack/react-query`, `@pterodactyl/sdk`, `@pterodactyl/sdk/api`, `@pterodactyl/sdk/theme`, and your own files.
-A browser cannot load anything else by name; `byp validate` warns you.
+A browser cannot load anything else by name; `blx validate` warns you.
 
 **Your own styles.** `--template react` brings `src/styles.css` along by itself. Without a build, put this at the top of
 `dist/client.js`:
@@ -102,9 +102,9 @@ document.head.append(styles);
 
 **Places on existing pages** (`slots.register(place, Component)`): `dashboard.before`,
 `server.console.after`, `server.files.toolbar`, `account.overview.before`, `panel.overview.before` and more.
-`byp parts places` shows all 159.
+`blx parts places` shows all 159.
 
-**See them on the pages:** Admin, Byteprint, Build, *Show places*. Every place is marked where it is, only in your
+**See them on the pages:** Admin, Bloxent, Build, *Show places*. Every place is marked where it is, only in your
 browser. Click one to copy its line.
 
 **A page of your own:** add it to `extension.json`, then
@@ -141,7 +141,7 @@ In `dist/client.js` the value is `config.title`, where `config` comes from `setu
 `->frontend()` sends the value to every browser. **Never use it for a key or
 password.** Those get `->secret()` and stay on the server.
 
-**In other languages:** the panel names settings in its own language, because it reads them before it knows who is looking. The page Byteprint shows the
+**In other languages:** the panel names settings in its own language, because it reads them before it knows who is looking. The page Bloxent shows the
 reader's. Put the words into `resources/lang/<language>/settings.php` and call `$this->loadExtensionTranslations()`:
 
 ```php
@@ -161,7 +161,7 @@ A text without words stays as it is in the code.
 ## Quick with many others
 
 The panel goes through all its routes again for every extension it starts, and it starts all of them for every page. Leave yours out while nobody asks for
-them; the class [OwnRoutes](https://github.com/byteprinthq/starter/blob/main/php/OwnRoutes.php) says when:
+them; the class [OwnRoutes](https://github.com/bloxent/starter/blob/main/php/OwnRoutes.php) says when:
 
 ```php
 if (OwnRoutes::needed($this->id())) {
@@ -205,8 +205,8 @@ Event::listen(function (ExtensionRemoving $event): void {
 ```
 
 `Schema::drop` alone is wrong: the panel would think that the migration still counts, and a new install would be without tables.
-It only runs while the extension is on. `byp remove` looks into the database, says which tables stayed and how to catch up.
-Before that it saves the database, so `byp undo --with-database` can bring everything back.
+It only runs while the extension is on. `blx remove` looks into the database, says which tables stayed and how to catch up.
+Before that it saves the database, so `blx undo --with-database` can bring everything back.
 With `conf.yml` it is a script: [recipes.md](recipes.md#cleaning-up-on-removal).
 
 ## Work on a schedule
@@ -254,18 +254,18 @@ final class AskNodes implements ShouldQueue, ShouldBeUnique
 
 - Leave out a server that did not answer for a while, so that it does not eat the time of the others.
 - Not everything at minute 0. Give daily and hourly work a minute of its own: `dailyAt('03:17')`, `hourlyAt(17)`.
-- No `runInBackground()`: it starts PHP a second time only to say that the job ended. `byp validate` gives a hint about it, and about a job
+- No `runInBackground()`: it starts PHP a second time only to say that the job ended. `blx validate` gives a hint about it, and about a job
   that runs every minute without a question.
 
 ## Styles that keep the panel fast
 
-`byp build` splits your styles. What your start file (`client.tsx`) draws itself is there on every page of the panel. All the rest comes with
+`blx build` splits your styles. What your start file (`client.tsx`) draws itself is there on every page of the panel. All the rest comes with
 the first of your own pages or parts that is loaded with `import()`, before it is drawn, and in the order you wrote it. So load your pages that
 way (`() => import('./Page')`), and draw little in the start file. When you put class names together, let the code name their beginning or
 end (`` `my-${kind}` ``): then the rules for them stay with the start file. Building with `vite` alone leaves everything in one piece.
 
 Rules on the pages count too. Two kinds of rules with `:has(...)` cost time at every
-small change of a page. `byp validate` names both in your built styles:
+small change of a page. `blx validate` names both in your built styles:
 
 | Rule | |
 |---|---|
@@ -289,7 +289,7 @@ const mark = (part: HTMLElement | null) => {
 - Check permissions in PHP. Hiding a button protects nothing.
 - Show text as text. Never use `dangerouslySetInnerHTML` with something a person typed.
 - Use the panel's colours: `var(--foreground)`, `var(--card)`, `var(--accent)`. Start every class of
-  yours with your `prefix`. `byp` stops styles that repaint the whole panel, such as `button { … }`.
+  yours with your `prefix`. `blx` stops styles that repaint the whole panel, such as `button { … }`.
 - A migration only creates and changes your own tables.
 - Use what the panel offers extensions first: `@pterodactyl/sdk`, `Pterodactyl\Contracts\…`, `ExtensionProvider`, its events. That stays
   until a new main version. Models, columns, services, controllers and routes are its inside and may change with any version. Ask before
@@ -308,32 +308,32 @@ They need nothing but the panel.
 
 ## Share it
 
-    byp validate
-    byp package
+    blx validate
+    blx package
 
-`byp validate` also lets PHP read every file and names a mistake with file and line. Without PHP on your computer it takes a running `byp lab` or the image of
+`blx validate` also lets PHP read every file and names a mistake with file and line. Without PHP on your computer it takes a running `blx lab` or the image of
 the panel in Docker, and says so when there is neither.
 
 First write what it does under `description` in `extension.json`. Both files land in your extension's
-folder. It is the same package twice: `.byp` and `.pteroext`, the panel's own name for it. It installs with
-Byteprint and without it. The last line is the entry for an extension list.
+folder. It is the same package twice: `.blx` and `.pteroext`, the panel's own name for it. It installs with
+Bloxent and without it. The last line is the entry for an extension list.
 
 ## On GitHub
 
-Make a release whose tag is the version, such as `v1.2.0` or `my-extension-v1.2.0`, and attach the `.byp` file. `version` in
+Make a release whose tag is the version, such as `v1.2.0` or `my-extension-v1.2.0`, and attach the `.blx` file. `version` in
 `extension.json` or `conf.yml` has to be the same number. Then anybody installs it with
 
-    byp install https://github.com/name/project
+    blx install https://github.com/name/project
 
-and `byp update` finds your next release. What you write about the release is shown before the update. If a release holds several extensions, people paste the link of the file they want, and updates
+and `blx update` finds your next release. What you write about the release is shown before the update. If a release holds several extensions, people paste the link of the file they want, and updates
 follow the file whose name starts with the name of the extension.
 
 ## An extension list
 
 A list lets people install your extensions by name and get updates. It is one JSON file at an https address, with the
-packages next to it, and anyone can run one. `byp` writes it for you:
+packages next to it, and anyone can run one. `blx` writes it for you:
 
-    byp make-list my-list        reads every package in the folder my-list and writes list.json
+    blx make-list my-list        reads every package in the folder my-list and writes list.json
 
 How to put it online, say what is new, withdraw a version and take in extensions of others: [Your own extension list](lists.md).
 
@@ -344,9 +344,9 @@ A package that does not match its SHA-256 is refused. Use a list with `--directo
 
 ## Settings for scripts
 
-These do the same as a flag, for a script or a test server: `BYP_PANEL` (`--panel`), `BYP_URL` (`--url`), `BYP_DIRECTORY`
-(`--directory`). `BYP_NODE=docker` builds with Node in Docker even when this machine has its own. `BYP_HOME` is the folder for restore points,
-settings and the practice panel: otherwise `/var/lib/byteprint`, or `.byteprint` in your own folder on Windows and when you
+These do the same as a flag, for a script or a test server: `BLX_PANEL` (`--panel`), `BLX_URL` (`--url`), `BLX_DIRECTORY`
+(`--directory`). `BLX_NODE=docker` builds with Node in Docker even when this machine has its own. `BLX_HOME` is the folder for restore points,
+settings and the practice panel: otherwise `/var/lib/bloxent`, or `.bloxent` in your own folder on Windows and when you
 build without sudo.
 
 ## When it does not work

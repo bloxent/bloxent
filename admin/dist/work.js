@@ -103,7 +103,7 @@ export function Bar() {
         now && failed);
 }
 
-const packages = (files) => [...files].filter((file) => /\.(pteroext|byp|zip)$/i.test(file.name));
+const packages = (files) => [...files].filter((file) => /\.(pteroext|blx|byp|zip)$/i.test(file.name));
 
 /** Files from the computer, chosen or dropped anywhere on the page: first what is in them, then the press. */
 export function Bring({ children, refresh }) {
@@ -149,7 +149,7 @@ export function Bring({ children, refresh }) {
     const looking = files?.some((one) => !one.about && !one.bad);
 
     return h('div', { className: 'byp-bring' },
-        h('input', { ref: input, type: 'file', accept: '.pteroext,.byp,.zip', multiple: true, hidden: true, 'aria-label': t('chooseFile'), onChange: (event) => { take([...event.target.files]); event.target.value = ''; } }),
+        h('input', { ref: input, type: 'file', accept: '.pteroext,.blx,.byp,.zip', multiple: true, hidden: true, 'aria-label': t('chooseFile'), onChange: (event) => { take([...event.target.files]); event.target.value = ''; } }),
         children(() => input.current.click()),
         over && h('div', { className: 'byp-over' }, h('p', {}, h(Icon, { name: 'upload', size: 28 }), t('dropHere'))),
         h(Dialog, { open: files !== null, title: t('installFile'), onClose: () => setFiles(null) },

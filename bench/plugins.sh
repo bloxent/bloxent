@@ -1,11 +1,11 @@
 #!/bin/sh
-# byp validate on a theme whose own vite.config makes modules: plugins (nested, promised, only for builds), an alias, a define.
+# blx validate on a theme whose own vite.config makes modules: plugins (nested, promised, only for builds), an alias, a define.
 # A file that is really missing must still end in one clear sentence. Needs Node, no panel.
 # Then what the build leaves in the styles of the start file.
-# Usage: sh bench/plugins.sh <byp> [new folder]
-byp=$1 top=${2:-plugins-try} bad=0
+# Usage: sh bench/plugins.sh <blx> [new folder]
+blx=$1 top=${2:-plugins-try} bad=0
 mkdir -p "$top" && cd "$top" || exit 1
-BYP_HOME=${BYP_HOME:-$(pwd)/home}; export BYP_HOME
+BLX_HOME=${BLX_HOME:-$(pwd)/home}; export BLX_HOME
 says() { if grep -q "$2" "$1"; then echo "ok   $3"; else echo "FAIL $3"; tail -n 12 "$1"; bad=1; fi; }
 "$byp" create made --template layout --yes >made.log 2>&1 && cd made || { cat made.log; exit 1; }
 cat >vite.config.mjs <<'END'

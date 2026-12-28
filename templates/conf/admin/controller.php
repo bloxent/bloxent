@@ -9,21 +9,21 @@ use Illuminate\Http\RedirectResponse;
 
 class PageController
 {
-    public function __construct(private Library $byteprint)
+    public function __construct(private Library $bloxent)
     {
     }
 
     /** Opening the page. */
     public function index(): View
     {
-        return view('ext-{identifier}::admin.index', ['message' => $this->byteprint->dbGet('{identifier}', 'message', 'Hello')]);
+        return view('ext-{identifier}::admin.index', ['message' => $this->bloxent->dbGet('{identifier}', 'message', 'Hello')]);
     }
 
     /** Sending the form with PATCH. post(), put() and delete() work the same way. */
     public function update(MessageRequest $request): RedirectResponse
     {
-        $this->byteprint->dbSetMany('{identifier}', $request->normalize());
-        $this->byteprint->alert('success', 'Saved.');
+        $this->bloxent->dbSetMany('{identifier}', $request->normalize());
+        $this->bloxent->alert('success', 'Saved.');
 
         return redirect()->route('extensions.{identifier}.admin.page');
     }

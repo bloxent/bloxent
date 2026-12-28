@@ -13,7 +13,7 @@ class UpdateCommand extends Command
 {
     protected $signature = 'byteprint:update {id?}';
 
-    protected $description = 'Update the extensions that have a newer version in the list, as the page Byteprint does.';
+    protected $description = 'Update the extensions that have a newer version in the list, as the page Bloxent does.';
 
     public function handle(ExtensionRepository $extensions, Shelf $shelf, Work $work): int
     {

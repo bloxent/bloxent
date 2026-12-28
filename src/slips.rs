@@ -171,6 +171,10 @@ pub fn find(package: &Package) -> Found {
             if !autoload.iter().any(|(space, _)| name.starts_with(space.as_str())) || classes.contains_key(&name) || spaces.iter().any(|s| *s == name || s.starts_with(&format!("{name}\\"))) {
                 continue;
             }
+            // The runtime of conf.yml has a second name, see conf.rs.
+            if name.strip_prefix("Bloxent\\Runtime\\").is_some_and(|rest| classes.contains_key(&format!("Byteprint\\Runtime\\{rest}"))) {
+                continue;
+            }
             // Asked for before it is used.
             let short = name.rsplit('\\').next().unwrap_or_default();
             if code.contains(&format!("_exists({short}::")) || code.contains(&format!("_exists(\\{name}::")) {
@@ -222,6 +226,15 @@ mod tests {
         assert!(find(&package(&whole[..1])).wrong[0].contains("is missing") );
         assert!(find(&package(&[whole[0], ("src/shopprovider.php", provider), whole[2], whole[3]])).wrong[0].contains("capital letters"));
         assert!(find(&package(&[whole[0], ("src/ShopProvider.php", "<?php\nnamespace Shop;\nclass Other {}")])).wrong[0].contains("has no class"));
+    }
+
+    #[test]
+    fn the_runtime_is_known_by_both_names() {
+        let about = r#"{"id":"a","name":"A","version":"1.0.0","autoload":{"Byteprint\\Runtime\\a\\":"byteprint/","Bloxent\\Runtime\\a\\":"byteprint/","My\\":"app/"}}"#;
+        let library = ("byteprint/Library.php", "<?php\nnamespace Byteprint\\Runtime\\a;\nclass Library {}\n");
+        let wrong = |class: &str| find(&package(&[("extension.json", about), library, ("app/One.php", &format!("<?php\nnamespace My;\nuse {class};\nclass One {{}}\n"))])).wrong;
+        assert_eq!([wrong("Bloxent\\Runtime\\a\\Library"), wrong("Byteprint\\Runtime\\a\\Library")], [Vec::<String>::new(), Vec::new()]);
+        assert!(wrong("Bloxent\\Runtime\\a\\Libary")[0].contains("there is no class"));
     }
 
     #[test]

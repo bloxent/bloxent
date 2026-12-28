@@ -29,8 +29,8 @@ fn title(id: &str) -> String {
 }
 
 pub fn create(ui: &mut Ui, id: &str, template: Option<&str>) -> Result<Value, String> {
-    if id == crate::admin::ID {
-        return Err(format!("The name {id} belongs to Byteprint itself. Choose another one."));
+    if crate::names::is_page(id) {
+        return Err(format!("The name \"{id}\" belongs to Bloxent itself. Choose another one."));
     }
     if !package::valid_id(id) {
         return Err("A name has small letters, digits and hyphens, and starts with a letter. For example: my-extension".into());
@@ -114,7 +114,7 @@ pub fn create(ui: &mut Ui, id: &str, template: Option<&str>) -> Result<Value, St
     write_all(ui, &folder, &files)?;
     ui.line("");
     ui.line(&ui.bold(&format!("{name} is ready to change.")));
-    ui.line(&format!("Try it on a test panel: {}", ui.cmd(&format!("cd {id} && byp dev"))));
+    ui.line(&format!("Try it on a test panel: {}", ui.cmd(&format!("cd {id} && blx dev"))));
     Ok(json!({"id": id, "template": template, "files": files.iter().map(|f| &f.0).collect::<Vec<_>>()}))
 }
 
@@ -137,7 +137,7 @@ fn create_theme(ui: &mut Ui, id: &str, name: &str) -> Done {
     write_all(ui, Path::new(id), &files)?;
     ui.line("");
     ui.line(&ui.bold(&format!("{name} is ready to change. All colours are in dist/theme.css.")));
-    ui.line(&format!("See it on a test panel: {}", ui.cmd(&format!("cd {id} && byp dev"))));
+    ui.line(&format!("See it on a test panel: {}", ui.cmd(&format!("cd {id} && blx dev"))));
     Ok(json!({"id": id, "template": "theme", "files": files.iter().map(|f| &f.0).collect::<Vec<_>>()}))
 }
 
@@ -170,9 +170,9 @@ fn create_project(ui: &mut Ui, id: &str, name: &str, template: &str) -> Done {
     project::kit(Path::new(id))?;
     ui.line("");
     ui.line(&ui.bold(&format!("{name} is ready to change.")));
-    ui.line(&format!("See it on a test panel: {}", ui.cmd(&format!("cd {id} && byp dev"))));
+    ui.line(&format!("See it on a test panel: {}", ui.cmd(&format!("cd {id} && blx dev"))));
     if template == "layout" {
-        ui.line(&format!("Every part you can rebuild: {}", ui.cmd("byp parts")));
+        ui.line(&format!("Every part you can rebuild: {}", ui.cmd("blx parts")));
     }
     Ok(json!({"id": id, "template": template, "files": all.iter().map(|f| &f.0).collect::<Vec<_>>()}))
 }
@@ -190,7 +190,7 @@ fn write_all(ui: &mut Ui, folder: &Path, files: &[(String, String)]) -> Result<(
 fn made(ui: &mut Ui, folder: &Path, develop: bool) -> Result<(PathBuf, conf::Names), String> {
     if !conf::is(folder) {
         if !folder.is_file() && !folder.join("extension.json").is_file() {
-            return Err(format!("There is no extension in {}: neither conf.yml nor extension.json. Go into its folder first, or start one: byp init my-extension", if folder == Path::new(".") { "this folder".into() } else { package::plain(&folder.display().to_string()) }));
+            return Err(format!("There is no extension in {}: neither conf.yml nor extension.json. Go into its folder first, or start one: blx init my-extension", if folder == Path::new(".") { "this folder".into() } else { package::plain(&folder.display().to_string()) }));
         }
         return Ok((folder.to_path_buf(), conf::Names::default()));
     }
@@ -237,7 +237,9 @@ const KINDS: &[(&str, &str)] = &[
     ("console", "A command that also runs by itself every hour"),
     ("full", "All of it, with settings, an API, a table, rights, languages and a command"),
 ];
-const CI: &str = ".github/workflows/byteprint.yml";
+/// The workflow, and its name from before 0.7.
+const CI: &str = ".github/workflows/bloxent.yml";
+const OLD_CI: &str = ".github/workflows/byteprint.yml";
 
 fn ci_hint(ui: &Ui) {
     ui.line(&format!("GitHub checks and packs it after every push, once you have filled in the two marked lines in {}.", ui.cmd(CI)));
@@ -246,12 +248,12 @@ fn ci_hint(ui: &Ui) {
 /// Adds the workflow to a project that is already there.
 fn add_ci(ui: &mut Ui) -> Done {
     if !Path::new("conf.yml").is_file() && !Path::new("extension.json").is_file() {
-        return Err("There is no extension in this folder. Go into its folder first, or start one: byp init my-extension --ci".into());
+        return Err("There is no extension in this folder. Go into its folder first, or start one: blx init my-extension --ci".into());
     }
-    if Path::new(CI).exists() {
-        return Err(format!("{CI} is already there. Delete it first if you want a new one."));
+    if let Some(there) = [CI, OLD_CI].into_iter().find(|file| Path::new(file).exists()) {
+        return Err(format!("{there} is already there. Delete it first if you want a new one."));
     }
-    write_all(ui, Path::new("."), &[(CI.to_string(), include_str!("../templates/ci/byteprint.yml").replace("\r\n", "\n"))])?;
+    write_all(ui, Path::new("."), &[(CI.to_string(), include_str!("../templates/ci/bloxent.yml").replace("\r\n", "\n"))])?;
     ui.line("");
     ci_hint(ui);
     Ok(json!({"files": [CI]}))
@@ -269,13 +271,13 @@ pub fn init(ui: &mut Ui, id: Option<&str>, kind: Option<&str>, ci: bool) -> Done
     let id = match id {
         Some(id) => id.to_string(),
         None => {
-            let name = menu::ask(ui, "What is it called?").ok_or("Say its name, for example: byp init my-extension")?;
+            let name = menu::ask(ui, "What is it called?").ok_or("Say its name, for example: blx init my-extension")?;
             let id: String = name.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
             id.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-")
         }
     };
-    if id == crate::admin::ID {
-        return Err(format!("The name {id} belongs to Byteprint itself. Choose another one."));
+    if crate::names::is_page(&id) {
+        return Err(format!("The name \"{id}\" belongs to Bloxent itself. Choose another one."));
     }
     if !package::valid_id(&id) {
         return Err("A name has small letters, digits and hyphens, and starts with a letter. For example: my-extension".into());
@@ -291,7 +293,7 @@ pub fn init(ui: &mut Ui, id: Option<&str>, kind: Option<&str>, ci: bool) -> Done
         None => "page".into(),
     };
     if matches!(kind.as_str(), "theme" | "layout") {
-        return Err(format!("A look for the whole panel is a theme, which has no conf.yml. For colours, fonts and a logo: byp create {id} --template theme. To rebuild pages and menus: byp create {id} --template layout"));
+        return Err(format!("A look for the whole panel is a theme, which has no conf.yml. For colours, fonts and a logo: blx create {id} --template theme. To rebuild pages and menus: blx create {id} --template layout"));
     }
     if !KINDS.iter().any(|(name, _)| *name == kind) {
         return Err(format!("There is no start called {}. Choose {}.", package::plain(&kind), KINDS.iter().map(|k| k.0).collect::<Vec<_>>().join(", ")));
@@ -335,7 +337,7 @@ pub fn init(ui: &mut Ui, id: Option<&str>, kind: Option<&str>, ci: bool) -> Done
     if full {
         conf += &format!("\n# Rights a server owner can give to others. Your PHP asks for them: $request->user()->can('ext.{id}.edit', $server)\npermissions:\n  view: \"Read the notes.\"\n  edit: \"Write and delete notes.\"\n");
     }
-    let mut all = vec![("conf.yml".to_string(), tidy(&conf)), (".gitignore".to_string(), ".byteprint\n*.byp\n*.pteroext\n".to_string())];
+    let mut all = vec![("conf.yml".to_string(), tidy(&conf)), (".gitignore".to_string(), ".bloxent\n*.blx\n*.pteroext\n".to_string())];
     all.extend(files.iter().map(|(path, text)| ((*path).to_string(), fill(text))));
     if full && let Some((_, list)) = all.iter_mut().find(|(path, _)| path.ends_with("Components.yml")) {
         *list = list.replace("Component: \"Page\", AdminOnly: \"false\"", "Component: \"Notes\", AdminOnly: \"false\", Permission: \"view\"");
@@ -347,7 +349,7 @@ pub fn init(ui: &mut Ui, id: Option<&str>, kind: Option<&str>, ci: bool) -> Done
         *list = list.replace("Interval: \"\"", "Interval: \"hourly\"");
     }
     if ci {
-        all.push((CI.to_string(), include_str!("../templates/ci/byteprint.yml").replace("\r\n", "\n")));
+        all.push((CI.to_string(), include_str!("../templates/ci/bloxent.yml").replace("\r\n", "\n")));
     }
     write_all(ui, &folder, &all)?;
     if react {
@@ -356,9 +358,9 @@ pub fn init(ui: &mut Ui, id: Option<&str>, kind: Option<&str>, ci: bool) -> Done
     }
     ui.line("");
     ui.line(&ui.bold(&format!("{name} is ready to change.")));
-    ui.line(&format!("See it on a test panel: {}", ui.cmd(&format!("cd {id} && byp dev"))));
+    ui.line(&format!("See it on a test panel: {}", ui.cmd(&format!("cd {id} && blx dev"))));
     if react {
-        ui.line(&format!("What the panel gives your components: {}", ui.cmd("byp sdk")));
+        ui.line(&format!("What the panel gives your components: {}", ui.cmd("blx sdk")));
     }
     if ci {
         ci_hint(ui);
@@ -382,15 +384,15 @@ pub fn package(ui: &mut Ui, folder: &str) -> Result<Value, String> {
     ops::careful(ui, &package, &names)?;
     let safe: String = m.version.chars().filter(|c| c.is_ascii_alphanumeric() || ".-+".contains(*c)).collect();
     let base = format!("{}-{safe}", m.id);
-    for ending in ["byp", "pteroext"] {
+    for ending in ["blx", "pteroext"] {
         let file = format!("{base}.{ending}");
         project::write(&folder.join(&file), &package.archive)?;
         ui.step(Dot::Good, "Made", &format!("{file}, {} KB", package.archive.len().div_ceil(1024)));
     }
-    let entry = Value::Object(lists::entry(&package, &format!("{base}.byp")));
+    let entry = Value::Object(lists::entry(&package, &format!("{base}.blx")));
     ui.line("");
     ui.line(&format!("{} {}", ui.soft("Entry for an extension list:"), entry));
-    ui.line(&format!("{} {}", ui.soft("Or let byp write the list for a folder of packages:"), ui.cmd("byp make-list <folder>")));
+    ui.line(&format!("{} {}", ui.soft("Or let blx write the list for a folder of packages:"), ui.cmd("blx make-list <folder>")));
     Ok(entry)
 }
 

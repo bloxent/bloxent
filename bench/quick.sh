@@ -35,6 +35,6 @@ in_ "mv $X/byteprint/early.php /tmp/early.php"; sleep 3; ok "file gone, line lef
 docker exec "$C" sh -c "chmod 550 $K; chown root $K"; ok "folder cannot be written: page opens" "$(page)" 200; docker exec "$C" sh -c "chown nginx $K; chmod 770 $K"
 in_ 'php artisan p:extension:disable byteprint --no-interaction' >/dev/null 2>&1; settle; ok "switched off: line gone" "$(line)" 0; ok "nothing left" "$(in_ "ls $K | grep -c byteprint")" 0; ok "page opens" "$(page)" 200
 in_ 'php artisan p:extension:enable byteprint --no-interaction' >/dev/null 2>&1; settle; ok "switched on: line back" "$(line)" 1
-ok "nothing of ours lies around" "$(in_ "ls -A $K | grep -c '^.byp'")" 0
+ok "nothing of ours lies around" "$(in_ "ls -A $K | grep -c '^.blx'")" 0
 ok "no error in the log" "$(in_ "grep -hE 'ERROR|CRITICAL' storage/logs/*$(date +%F)* 2>/dev/null | grep -ciE 'byteprint|Kept|Quick'")" 0
 exit $bad

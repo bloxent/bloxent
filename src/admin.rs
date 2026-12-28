@@ -1,4 +1,4 @@
-//! Byteprint's own section in the admin area of the panel.
+//! Bloxent's own section in the admin area of the panel.
 
 use crate::ops::{self, Options};
 use crate::package::{Files, Package, content_hash};
@@ -43,21 +43,21 @@ pub fn package() -> Result<Package, String> {
     Package::from_archive(zip.finish().map_err(|e| e.to_string())?.into_inner())
 }
 
-/// The one step that brings Byteprint's own page, not at its end.
+/// The one step that brings Bloxent's own page, not at its end.
 fn half_way(point: &Point) -> bool {
     point.command.starts_with("kit ") && point.changes.iter().any(|c| c.id == ID && c.before.is_none())
 }
 
 /// Whether the panel has the section from an earlier version of this program.
 pub fn older(panel: &Panel) -> bool {
-    // The name belongs to Byteprint, so the panel alone says it. byp forgets what it installed when that is undone.
+    // The name belongs to Bloxent, so the panel alone says it. blx forgets what it installed when that is undone.
     panel.state().is_ok_and(|s| s.extensions.get(ID).is_some_and(|e| e.enabled && crate::directory::newer(env!("CARGO_PKG_VERSION"), &e.manifest.version)))
 }
 
 /// Writes the section into a folder as a file the panel takes. That way it gets onto a panel nobody has a terminal for.
 pub fn save(ui: &mut Ui, folder: &str) -> Result<Value, String> {
     let package = package()?;
-    let name = format!("{ID}-{}.pteroext", package.manifest.version);
+    let name = format!("bloxent-{}.pteroext", package.manifest.version);
     let place = std::path::Path::new(folder).join(&name);
     std::fs::write(&place, &package.archive).map_err(|e| format!("{} cannot be written: {e}.", place.display()))?;
     ui.step(Dot::Good, "Written", &place.display().to_string());
@@ -66,15 +66,24 @@ pub fn save(ui: &mut Ui, folder: &str) -> Result<Value, String> {
 }
 
 pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> Result<Value, String> {
+    bring(panel, store, ui, options.only_tool, options)
+}
+
+/// The page alone, for who asks for it by its name.
+pub fn page(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> Result<Value, String> {
+    bring(panel, store, ui, true, options)
+}
+
+fn bring(panel: &Panel, store: &mut Store, ui: &mut Ui, only_tool: bool, options: &Options) -> Result<Value, String> {
     let package = package()?;
-    // The page brings its own updates. An older byp must not put its older page over them.
+    // The page brings its own updates. An older blx must not put its older page over them.
     if let Some(here) = panel.state()?.extensions.get(ID).filter(|e| e.enabled && e.error.is_empty() && crate::directory::newer(&e.manifest.version, &package.manifest.version)) {
-        ui.line(&format!("Byteprint is in your panel already, as {}. That is newer than this byp, so it stays.", here.manifest.version));
-        ui.line(&format!("Bring byp up to it with: {}", ui.cmd("byp self-update")));
+        ui.line(&format!("Bloxent is in your panel already, as {}. That is newer than this blx, so it stays.", here.manifest.version));
+        ui.line(&format!("Bring blx up to it with: {}", ui.cmd("blx self-update")));
         return Ok(json!({"id": ID, "version": here.manifest.version, "changed": false}));
     }
     // The same line again after a cut finishes it: back to before, and once more from the start.
-    if !options.only_tool && store.stopped_for_certain().iter().any(half_way) {
+    if !only_tool && store.stopped_for_certain().iter().any(half_way) {
         ui.step(Dot::Care, "Again", "everything in one step was cut off here. What it had begun goes back first, then it starts anew");
         if options.dry_run {
             return Ok(json!({"id": ID, "version": package.manifest.version, "changed": false}));
@@ -83,10 +92,10 @@ pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> 
     }
     let same = store.memory.prints.get(ID).is_some_and(|print| *print == content_hash(&package.files));
     if same && panel.state()?.extensions.get(ID).is_some_and(|e| e.enabled && e.error.is_empty()) {
-        ui.line("Byteprint is in your panel already: Admin, Byteprint.");
+        ui.line("Bloxent is in your panel already: Admin, Bloxent.");
         return Ok(json!({"id": ID, "version": package.manifest.version, "changed": false}));
     }
-    if !options.only_tool && !panel.state()?.extensions.contains_key(ID) {
+    if !only_tool && !panel.state()?.extensions.contains_key(ID) {
         return crate::whole::run(panel, store, ui, true, options);
     }
     ops::install_package(panel, store, ui, package, ops::Source::Own, options)
@@ -117,14 +126,14 @@ fn cut(panel: &Panel, store: &Store) -> Vec<Value> {
     store.stopped(panel).iter().rev().take(SHOWN).map(|p| json!({"number": p.number, "command": p.command, "ids": p.changes.iter().map(|c| &c.id).collect::<Vec<_>>()})).collect()
 }
 
-/// Tells the section what byp did. It is a courtesy: when it does not work, nothing else suffers.
+/// Tells the section what blx did. It is a courtesy: when it does not work, nothing else suffers.
 pub fn note(panel: &Panel, doctor: Option<&Value>) {
     let Ok(store) = Store::open(panel, false) else { return };
     let points: Vec<Value> = store.points().iter().rev().take(SHOWN).map(|p| json!({
         "number": p.number, "time": p.time, "command": p.command, "result": p.result, "database": p.database,
         "changes": p.changes.iter().map(|c| json!({"id": c.id, "before": c.before.as_ref().map(|b| &b.version), "after": c.after})).collect::<Vec<_>>(),
     })).collect();
-    // The page asks the same extension list as byp does.
+    // The page asks the same extension list as blx does.
     let config = crate::store::Config::load();
     let list = config.directory;
     let mut notes = json!({"begun": {}, "state": {"byp": env!("CARGO_PKG_VERSION"), "time": now(), "points": points, "list": list, "cut": cut(panel, &store), "at": panel.must_be_named(config.panel.as_deref())}});

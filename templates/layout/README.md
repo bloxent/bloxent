@@ -1,12 +1,12 @@
 # __NAME__
 
-A theme that rebuilds the whole Pterodactyl v2 panel, made with Byteprint.
+A theme that rebuilds the whole Pterodactyl v2 panel, made with Bloxent.
 
-    byp dev                 show it on a test panel; every save is built and installed again
-    byp parts               every part of the panel you can rebuild
-    byp take <part>         copy one of them here, to change it
-    byp validate            draw every part with test data and look for mistakes
-    byp package             make the file you share
+    blx dev                 show it on a test panel; every save is built and installed again
+    blx parts               every part of the panel you can rebuild
+    blx take <part>         copy one of them here, to change it
+    blx validate            draw every part with test data and look for mistakes
+    blx package             make the file you share
 
 | File | What it is |
 | --- | --- |

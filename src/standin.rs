@@ -1,6 +1,6 @@
 //! When the panel's container cannot stay up. After a new image an extension PHP cannot load ends the container at its start, so there is
-//! nothing to run a command in. byp then starts a second one from the same image beside it, with the same folders, network and settings,
-//! that does nothing but wait. It lives as long as byp holds its input open, so it goes with byp however that ends, also by kill -9.
+//! nothing to run a command in. blx then starts a second one from the same image beside it, with the same folders, network and settings,
+//! that does nothing but wait. It lives as long as blx holds its input open, so it goes with blx however that ends, also by kill -9.
 use crate::panel::{docker, Panel, Web};
 use crate::ui::{Dot, Ui};
 use serde_json::Value;
@@ -27,7 +27,7 @@ struct Loose {
     files: bool,
 }
 
-/// What byp needs to look at extensions and turn them off.
+/// What blx needs to look at extensions and turn them off.
 const FOLDERS: &[&str] = &["/app/var", "/app/extensions", "/app/public/assets/extensions"];
 const UPLOADS: &str = "/app/storage/app";
 /// Where the files of extensions are among the uploads.
@@ -39,7 +39,7 @@ mkdir -p storage/framework/cache/data storage/framework/sessions storage/framewo
 if id nginx >/dev/null 2>&1; then chown nginx:nginx storage; chown -R nginx:nginx storage/framework bootstrap/cache; fi
 touch /tmp/ready; exec cat >/dev/null";
 
-/// Settings of the machine byp runs on, which must not be taken over by the ones of the container.
+/// Settings of the machine blx runs on, which must not be taken over by the ones of the container.
 const NOT_OURS: &[&str] = &["PATH", "HOME", "HOSTNAME", "TMPDIR"];
 
 /// Up for this many seconds, it stays.
@@ -108,7 +108,7 @@ pub fn need(of: &str) -> Result<(), String> {
     }
 }
 
-/// One that was made and never ran, because byp was killed in that moment. One that runs belongs to a byp that is still there.
+/// One that was made and never ran, because blx was killed in that moment. One that runs belongs to a blx that is still there.
 fn clear(of: &str) {
     let list = docker().args(["ps", "-aq", "--filter", &format!("label={LABEL}={of}"), "--filter", "status=created", "--filter", "status=exited", "--filter", "status=dead"]).output();
     for id in list.iter().flat_map(|got| String::from_utf8_lossy(&got.stdout).split_whitespace().map(str::to_string).collect::<Vec<_>>()) {
@@ -118,7 +118,7 @@ fn clear(of: &str) {
 
 fn start(of: &str, about: &Value) -> Result<(), String> {
     let beside = format!("byp-{}-for-{of}", std::process::id());
-    let failed = |why: &str| format!("The container {of} stops as soon as it starts, and byp could not start one beside it to repair it: {}", why.trim());
+    let failed = |why: &str| format!("The container {of} stops as soon as it starts, and blx could not start one beside it to repair it: {}", why.trim());
     let mut command = docker();
     command.args(["run", "-i", "--rm", "--label", &format!("{LABEL}={of}"), "--name", &beside, "--volumes-from", of, "--entrypoint", "sh"]);
     let mode = about["HostConfig"]["NetworkMode"].as_str().unwrap_or("default");
@@ -202,7 +202,7 @@ fn copy(from: &str, to: &str, folder: &str) -> Result<(), String> {
         return Err(if said.trim().is_empty() { "it ended early".into() } else { said });
     }
     let own = "[ ! -f /app/var/.env ] || ln -sfn /app/var/.env /app/.env; ! id nginx >/dev/null 2>&1 || chown -R nginx:nginx \"$1\"";
-    if quiet(&["exec", to, "sh", "-c", own, "byp", folder]) { Ok(()) } else { Err("its files could not be given to the panel".into()) }
+    if quiet(&["exec", to, "sh", "-c", own, "blx", folder]) { Ok(()) } else { Err("its files could not be given to the panel".into()) }
 }
 
 /// Whether anything lies there. When that cannot be seen, it is taken for yes.
@@ -238,9 +238,9 @@ pub fn may(command: &str, looks: bool) -> Result<(), String> {
 fn refused(loose: Loose, command: &str) -> Option<&'static str> {
     match command {
         "off" | "info" | "list" | "history" | "query" | "debug" => None,
-        _ if loose.folders => Some("The panel's container stops as soon as it starts, and its extensions or keys lie in that container, not in a volume. Until it runs again, byp could not keep what this command changes, so nothing was done. What works: byp doctor, byp doctor --find and byp off <name>. Once the panel is open, run this again."),
-        "backup" if loose.uploads => Some("The panel's container stops as soon as it starts, and the uploads lie in that container, not in a volume, so a backup would be without them. Nothing was done. byp doctor says what stops it. Once the panel is open, run this again."),
-        "undo" | "remove" if loose.files => Some("The panel's container stops as soon as it starts, and files that belong to extensions lie in that container, not in a volume. byp can neither keep nor delete them there, so nothing was done. byp off <name> works and opens the panel. Once it is open, run this again."),
+        _ if loose.folders => Some("The panel's container stops as soon as it starts, and its extensions or keys lie in that container, not in a volume. Until it runs again, blx could not keep what this command changes, so nothing was done. What works: blx doctor, blx doctor --find and blx off <name>. Once the panel is open, run this again."),
+        "backup" if loose.uploads => Some("The panel's container stops as soon as it starts, and the uploads lie in that container, not in a volume, so a backup would be without them. Nothing was done. blx doctor says what stops it. Once the panel is open, run this again."),
+        "undo" | "remove" if loose.files => Some("The panel's container stops as soon as it starts, and files that belong to extensions lie in that container, not in a volume. blx can neither keep nor delete them there, so nothing was done. blx off <name> works and opens the panel. Once it is open, run this again."),
         _ => None,
     }
 }
@@ -258,7 +258,7 @@ pub fn close() {
     }
 }
 
-/// After a repair: the panel's own container gets another start, and byp says whether it stays up.
+/// After a repair: the panel's own container gets another start, and blx says whether it stays up.
 pub fn reopen(panel: &Panel, ui: &mut Ui, repaired: bool) {
     let Some(of) = panel.falls() else { return };
     close();
@@ -284,7 +284,7 @@ pub fn reopen(panel: &Panel, ui: &mut Ui, repaired: bool) {
     if open {
         ui.step(Dot::Good, "Panel", "its container stays up and the page opens again");
     } else {
-        ui.step(Dot::Bad, "Panel", &format!("its container does not stay up yet. What is left: byp doctor. What it says itself: docker logs --tail 40 {of}"));
+        ui.step(Dot::Bad, "Panel", &format!("its container does not stay up yet. What is left: blx doctor. What it says itself: docker logs --tail 40 {of}"));
     }
 }
 

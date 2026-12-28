@@ -1,21 +1,21 @@
 # Extensions with conf.yml
 
 The shortest way to an extension: one file says what there is, and next to it lie your views, PHP and React files.
-`byp` makes a real v2 extension out of it. If you know Blueprint from v1, you know this already.
+`blx` makes a real v2 extension out of it. If you know Blueprint from v1, you know this already.
 
-    byp init my-extension
+    blx init my-extension
     cd my-extension
-    byp dev
+    blx dev
 
 `init` also writes `tsconfig.json` and unpacks the types of the panel, so your editor knows every part and marks mistakes while you type. What there
-is to use says `byp sdk`; `byp sdk Button` shows one of them.
+is to use says `blx sdk`; `blx sdk Button` shows one of them.
 
-`byp dev` installs it on your test panel and does it again after every save. `byp build` does it once, `byp package`
-makes the file you share. The finished extension lies in `.byteprint`; never change anything in there.
+`blx dev` installs it on your test panel and does it again after every save. `blx build` does it once, `blx package`
+makes the file you share. The finished extension lies in `.bloxent`; never change anything in there.
 
 New to this? [Your first extension](first-extension.md) goes from nothing to a finished file, step by step.
 
-`byp init` asks what to start with, or say it with `--template`:
+`blx init` asks what to start with, or say it with `--template`:
 
 | Start | You get |
 |---|---|
@@ -26,12 +26,12 @@ New to this? [Your first extension](first-extension.md) goes from nothing to a f
 | `console` | A command that also runs by itself every hour |
 | `full` | All of it: a page with notes in a table of its own, a right for them, settings, a command, and words in English and Arabic |
 
-A new look for the whole panel is a theme and has no `conf.yml`: `byp create my-look --template theme`, see [themes.md](themes.md).
-The name `byteprint` is taken by Byteprint itself.
+A new look for the whole panel is a theme and has no `conf.yml`: `blx create my-look --template theme`, see [themes.md](themes.md).
+The names `bloxent` and `byteprint` are taken by Bloxent itself.
 
 ## conf.yml
 
-`byp help conf` prints all of it with notes. Leave out what you do not need.
+`blx help conf` prints all of it with notes. Leave out what you do not need.
 
 | Entry | What it does |
 |---|---|
@@ -39,7 +39,7 @@ The name `byteprint` is taken by Byteprint itself.
 | `info.description`, `author`, `website`, `icon` | Shown to administrators. The icon is a PNG, JPEG, WebP or a name from lucide.dev |
 | `info.source`, `license`, `keywords` | For an [extension list](lists.md). Keywords stand between commas. A `CHANGELOG.md` beside `conf.yml` comes along |
 | `info.target` | The panel it is made for, such as `2.0`. `{is_target}` looks at it |
-| `info.flags` | `ignorePlaceholders` leaves words such as `{identifier}` alone. The other flags of v1 do nothing; `byp validate` says what to do instead |
+| `info.flags` | `ignorePlaceholders` leaves words such as `{identifier}` alone. The other flags of v1 do nothing; `blx validate` says what to do instead |
 | `admin.view` | A Blade view, shown as the extension's own page under Admin |
 | `admin.controller` | What happens on that page: `index`, `update`, `post`, `put`, `delete` |
 | `admin.css`, `admin.wrapper` | Styles and HTML for the whole admin area |
@@ -73,7 +73,7 @@ A form without an `action` is sent to your controller, and the page shows itself
       <button class="btn btn-primary" name="_method" value="PATCH">Save</button>
     </form>
 
-`byp init my-extension --template form` writes the controller for it.
+`blx init my-extension --template form` writes the controller for it.
 
 If the extension has pages for servers, its admin page also asks **on which eggs they show**.
 
@@ -94,7 +94,7 @@ If the extension has pages for servers, its admin page also asks **on which eggs
   `Icon` and, for servers, `Permission` are possible too.
 - **The places of v1** (`Dashboard.Serverlist.BeforeContent`, `Server.Terminal.CommandRow` …) all work. Where v2 has no such
   place, the closest one is used: `CommandRow` and `AfterInformation` are below the console, `DropdownItems` of backups below the list.
-- **Places** takes all 159 places of v2. `byp parts places` lists them; Admin, Byteprint, Build shows them on the pages.
+- **Places** takes all 159 places of v2. `blx parts places` lists them; Admin, Bloxent, Build shows them on the pages.
 - A place can have several components: `["One", "Two"]`.
 
 Components are React with TypeScript. Take what you need from `@pterodactyl/sdk`: `Card`, `Button`, `Dialog`, `http`,
@@ -106,7 +106,7 @@ Packages from npm: put a `package.json` with `dependencies` into the components 
 ## Languages
 
 `data.languages: "languages"` names a folder with one file for each language: `en.yml` always, and as many others as you like, `ar.yml`, `de.yml` or
-`zh-Hans.yml` for example. `byp init my-extension --template full` starts with two.
+`zh-Hans.yml` for example. `blx init my-extension --template full` starts with two.
 
     menu: "Notes"
     delete: "Delete"
@@ -115,11 +115,11 @@ Packages from npm: put a `package.json` with `dependencies` into the components 
       greeting: { label: "Greeting", help: "Shown on the page." }
 
 - On a page: `const { t } = useExtensionTranslation('ui'); t('count', { server: name })`
-- In PHP and views: `$byteprint->say('count', ['server' => $server->name])`
+- In PHP and views: `$bloxent->say('count', ['server' => $server->name])`
 - `settings` has the words of the settings form, with the keys of `conf.yml`: `label`, `help`, and `options` for a select.
 - `menu` and `description` are the name in the menu and the sentence about the extension.
 
-What is missing in a language is shown in English. `byp validate` names keys that are missing or too many, and places such as `:server` that differ.
+What is missing in a language is shown in English. `blx validate` names keys that are missing or too many, and places such as `:server` that differ.
 The panel itself has only English. Which language somebody reads is decided by an extension such as Languages.
 
 ## Your API
@@ -144,14 +144,14 @@ everything for `GET`, and to change everything for the rest. In v1 any applicati
 
     - { Signature: "tidy", Description: "Deletes old things", Path: "tidy.php", Interval: "daily" }
 
-Runs as `php artisan my-extension:tidy`. In the script `$this` is the command and `$byteprint` the library. `Interval` is a word
+Runs as `php artisan my-extension:tidy`. In the script `$this` is the command and `$bloxent` the library. `Interval` is a word
 (`everyMinute`, `everyFiveMinutes`, `hourly`, `daily`, `weekdays`, `mondays`, `weekly`, `monthly`, `yearly` …), cron
 (`*/5 * * * *`) or empty. `When: "remove"` runs it once, right before the extension is removed: see
 [cleaning up](recipes.md#cleaning-up-on-removal).
 
-## $byteprint
+## $bloxent
 
-There in every view and script; in a class ask for `{runtime}\Library`. `$blueprint` is the same thing.
+There in every view and script; in a class ask for `{runtime}\Library`. `Bloxent\Runtime\myextension\Library`, with your identifier without its hyphens, is the same class. `$blueprint` is the same thing as `$bloxent`.
 
 | | |
 |---|---|
@@ -180,14 +180,14 @@ Everything that `settings` in `conf.yml` asks for is read with `dbGet` as well. 
 | `{fs}`, `{fs/private}` | Disks: `Storage::disk('{fs}')->put('a.txt', $text)` |
 | `{root/public}`, `{root/data}`, `{root/fs}` | The folders of `data.public`, `data.directory` and the public disk. In PHP files, not in views |
 | `{root}` | The folder of the **whole panel**, not of your extension. Never write or delete there |
-| `{mode}` | `develop` with `byp dev` and `byp build`, `local` in the file `byp package` makes |
+| `{mode}` | `develop` with `blx dev` and `blx build`, `local` in the file `blx package` makes |
 | `{is_target}` | `true` if `info.target` is a 2.x version or empty, otherwise `false` |
-| `{target}`, `{engine}` | The version of Byteprint that made it, and the word `byteprint` |
+| `{target}`, `{engine}` | The version of Bloxent that made it, and the word `byteprint` |
 | `{random}`, `{timestamp}` | A number, and the time, both from when it was built |
 
 `!{name}` stays `{name}`. In JavaScript and TypeScript short words such as `{name}` are usually code, so there they are only filled
 in directly after a quote: `'{name}'`. `{identifier}` and the ones with a slash are always filled in. v1 filled in all of them; where a bare
-`{name}` looks like it was meant that way, `byp convert` and `byp validate` say in which file and line.
+`{name}` looks like it was meant that way, `blx convert` and `blx validate` say in which file and line.
 
 **{fs} is public**: everyone can open what lies there. What people upload is served so that a browser does not run it.
 With Docker, files on both disks are gone when the container is made anew, unless `storage/app` is a volume.
@@ -195,29 +195,29 @@ Values from `dbSet` always stay.
 
 ## What is checked
 
-`byp validate` looks at all of this, and `byp build`, `byp dev` and `byp package` do as well, so no such mistake reaches a panel:
+`blx validate` looks at all of this, and `blx build`, `blx dev` and `blx package` do as well, so no such mistake reaches a panel:
 
-- **PHP.** Every file is read by PHP itself. A mistake is named with your file and line. Without PHP on your computer a running `byp lab`, or the image of the
+- **PHP.** Every file is read by PHP itself. A mistake is named with your file and line. Without PHP on your computer a running `blx lab`, or the image of the
   panel in Docker, does it. With neither it says that nobody read the PHP.
   Nothing of it is run. An extension that asks for a newer PHP than yours is read by one of the other two. Patterns in folders called `stubs` are left out.
-- **TypeScript.** Messages name the file in your folder, not the one in `.byteprint`.
+- **TypeScript.** Messages name the file in your folder, not the one in `.bloxent`.
 - **Names.** The version, the rights, the class of your provider and the classes of your own that `use` names.
 
-`byp validate --json` gives all of it to a program.
+`blx validate --json` gives all of it to a program.
 
 ## Check and pack it on GitHub
 
-    byp init --ci
+    blx init --ci
 
-adds `.github/workflows/byteprint.yml` to the extension in this folder; with a name, `byp init my-extension --ci` starts one that has it.
-After every push GitHub runs `byp validate` and `byp package` and keeps the `.byp` file. No panel is needed for either.
-Fill in the two marked lines first: the address you installed `byp` from, without `/install.sh`, and the long number beside
-`byp-linux-x86_64` in the file `SHA256SUMS` at that same address. The workflow stops if the file is not the one you chose.
+adds `.github/workflows/bloxent.yml` to the extension in this folder; with a name, `blx init my-extension --ci` starts one that has it.
+After every push GitHub runs `blx validate` and `blx package` and keeps the `.blx` file. No panel is needed for either.
+Fill in the two marked lines first: the address you installed `blx` from, without `/install.sh`, and the long number beside
+`blx-linux-x86_64` in the file `SHA256SUMS` at that same address. The workflow stops if the file is not the one you chose.
 
 ## Code of v1 in components
 
 `@blueprint/ui` has `UiAlert`, `UiBadge` and `UiDivider`, drawn with the panel's own parts. `@blueprint/extensions/my-extension/File` is
-a file in your components folder. `byp help conf` and `byp convert` name what else of v1 is there.
+a file in your components folder. `blx help conf` and `blx convert` name what else of v1 is there.
 
 ## What is different from v1
 

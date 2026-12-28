@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
 
-const NO_DATABASE: &str = "The panel's database does not answer, so byp cannot see what is on. Start the database, then run the command again.";
+const NO_DATABASE: &str = "The panel's database does not answer, so blx cannot see what is on. Start the database, then run the command again.";
 
 const BOOT: &str = r#"require 'vendor/autoload.php'; $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
@@ -37,13 +37,13 @@ if [ -f config/extensions.php ]; then [ -d storage ] && [ "$(stat -c %u storage)
 printf 'v1 %s ' "$(sed -n "s/^ *'version' => '\([^']*\)'.*/\1/p" config/app.php | head -n 1)"
 if [ -d .blueprint ] || [ -f blueprint.sh ]; then echo blueprint; fi"#;
 
-/// The panel versions byp was tried with. A newer one works as long as its commands answer the way byp knows.
+/// The panel versions blx was tried with. A newer one works as long as its commands answer the way blx knows.
 pub const TRIED: &str = "2.0";
 
 /// Where panels usually are, for a machine without Docker.
 const USUAL: &[&str] = &["/var/www/pterodactyl", "/var/www/panel", "/var/www/html/pterodactyl", "/srv/pterodactyl"];
 
-/// Where a byp notes that it is putting the database back: beside the .env in a container, and on a machine in storage.
+/// Where a blx notes that it is putting the database back: beside the .env in a container, and on a machine in storage.
 const LOADING: &[&str] = &["var/.byteprint-database.json", "storage/.byteprint-database.json"];
 
 /// Folders the panel itself writes to.
@@ -126,7 +126,7 @@ pub struct Installed {
     pub manifest: Manifest,
     pub enabled: bool,
     pub error: String,
-    /// The panel runs it, but byp does not understand its extension.json.
+    /// The panel runs it, but blx does not understand its extension.json.
     pub unread: bool,
 }
 
@@ -159,10 +159,10 @@ impl Rows {
     }
 }
 
-/// Held as long as byp changes the panel. It lies in the panel itself, so everybody who works on this panel meets it.
+/// Held as long as blx changes the panel. It lies in the panel itself, so everybody who works on this panel meets it.
 pub struct Hold {
     child: std::process::Child,
-    /// What a byp left in the panel about a database it was putting back. Read under the lock.
+    /// What a blx left in the panel about a database it was putting back. Read under the lock.
     pub note: Option<Vec<u8>>,
 }
 
@@ -207,7 +207,7 @@ impl Panel {
     pub fn find(wanted: Option<&str>, url: Option<String>) -> Result<Self, String> {
         let mut panel = Panel::at(Self::place(wanted)?, None, url);
         if let Place::Docker(name) = &panel.place {
-            // In the middle of a move byp itself has stopped it: then only the move says what to do.
+            // In the middle of a move blx itself has stopped it: then only the move says what to do.
             if let Some(why) = crate::moving::unfinished(Some(&format!("docker:{name}"))) {
                 return Err(why);
             }
@@ -220,7 +220,7 @@ impl Panel {
         if !found.ok {
             return Err(match &panel.place {
                 Place::Host(dir) => format!("There is no Pterodactyl v2 panel in {dir}."),
-                Place::Docker(name) if found.err.contains("permission denied") => format!("Docker does not let you look into the container {name}. Run byp with sudo."),
+                Place::Docker(name) if found.err.contains("permission denied") => format!("Docker does not let you look into the container {name}. Run blx with sudo."),
                 Place::Docker(name) => format!("There is no running Pterodactyl v2 panel in the container {name}."),
             });
         }
@@ -228,7 +228,7 @@ impl Panel {
         let mut ids = text.split_whitespace().filter_map(|n| n.parse().ok());
         panel.owner = ids.next().zip(ids.next());
         if let Place::Host(dir) = &panel.place && is_root() && panel.owner.is_none_or(|(uid, _)| uid == 0) {
-            return Err(format!("The folder storage in {dir} belongs to root, so byp cannot see which user the panel runs as, and will not run it as root. Give it to the user of your web server first, for example: chown -R www-data:www-data {dir}/storage"));
+            return Err(format!("The folder storage in {dir} belongs to root, so blx cannot see which user the panel runs as, and will not run it as root. Give it to the user of your web server first, for example: chown -R www-data:www-data {dir}/storage"));
         }
         Ok(panel)
     }
@@ -266,7 +266,7 @@ impl Panel {
         let (kind, blueprint) = match text.strip_prefix("v1 ") {
             Some(rest) => (1, rest.contains("blueprint")),
             None if found.ok => (2, false),
-            None if found.err.contains("permission denied") => return Err("Docker does not let you look into that container. Run byp with sudo.".into()),
+            None if found.err.contains("permission denied") => return Err("Docker does not let you look into that container. Run blx with sudo.".into()),
             None => return Err(format!("There is no Pterodactyl panel here: {}. Say where it is with --panel /path/to/panel or --panel docker:NAME.", panel.place_text())),
         };
         let ids = panel.sh("[ -d storage ] && exec stat -Lc '%u %g' storage", &[], &[], false)?.text();
@@ -307,7 +307,7 @@ impl Panel {
     fn running() -> Result<String, String> {
         let list = match docker().args(["ps", "-q"]).output() {
             Ok(list) if list.status.success() => String::from_utf8_lossy(&list.stdout).into_owned(),
-            Ok(_) => return Err("There is no panel in /var/www/pterodactyl, and Docker does not answer. Start Docker, run byp with sudo, or use --panel /path/to/panel.".into()),
+            Ok(_) => return Err("There is no panel in /var/www/pterodactyl, and Docker does not answer. Start Docker, run blx with sudo, or use --panel /path/to/panel.".into()),
             Err(_) => return Ok(String::new()),
         };
         let ids: Vec<&str> = list.split_whitespace().collect();
@@ -328,8 +328,8 @@ impl Panel {
         })
     }
 
-    /// The note is read up to 64 kB: anything longer is not one of byp's.
-    /// Nobody else can change the panel through byp until this is dropped. Nothing when somebody does already.
+    /// The note is read up to 64 kB: anything longer is not one of blx's.
+    /// Nobody else can change the panel through blx until this is dropped. Nothing when somebody does already.
     pub fn hold(&self) -> Result<Option<Hold>, String> {
         // The file artisan is there on every panel, so the lock leaves nothing behind and works on a full disk too.
         const HOLD: &str = r#"$f = @fopen('artisan', 'r+') ?: @fopen('artisan', 'r'); $busy = 0; $held = $f && flock($f, LOCK_EX | LOCK_NB, $busy); $note = '';
@@ -355,25 +355,25 @@ echo $held ? "held$note\n" : ($busy ? "busy\n" : "none\n"); while (fgets(STDIN) 
                     let _ = errors.read_to_string(&mut why);
                 }
                 if why.contains("not found") {
-                    return Err("PHP was not found on this machine. byp needs the same php command the panel uses; is it in the PATH of root?".into());
+                    return Err("PHP was not found on this machine. blx needs the same php command the panel uses; is it in the PATH of root?".into());
                 }
                 Err(format!("The panel could not be locked against a second change, so nothing was done. {}", package::plain(why.lines().next().unwrap_or("It gave no reason."))))
             }
         }
     }
 
-    /// Whether another byp is changing the panel at this moment.
+    /// Whether another blx is changing the panel at this moment.
     pub fn busy(&self) -> bool {
         matches!(self.hold(), Ok(None))
     }
 
-    /// What a byp left in the panel about a database it was putting back, for whoever only looks.
+    /// What a blx left in the panel about a database it was putting back, for whoever only looks.
     pub fn loading_note(&self) -> Result<Option<Vec<u8>>, String> {
         let got = self.sh("for f; do [ -e \"$f\" ] && { echo yes; [ -f \"$f\" ] && head -c 65536 \"$f\"; exit 0; }; done; echo no", LOADING, &[], true)?;
         if got.out.starts_with(b"yes\n") { Ok(Some(got.out[4..].to_vec())) } else if got.ok { Ok(None) } else { Err(got.reason()) }
     }
 
-    /// Leaves such a note, on the volume that also keeps the panel's .env. Nothing byp puts back writes over it.
+    /// Leaves such a note, on the volume that also keeps the panel's .env. Nothing blx puts back writes over it.
     pub fn note_loading(&self, note: &[u8]) -> Result<(), String> {
         let script = r#"f=$2; [ -d var ] && f=$1; umask 077
 if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "$f.part" "$f" && exit 0; fi; rm -f "$f.part"; exit 1"#;
@@ -391,7 +391,7 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
         self.sh("[ -e storage/framework/down ] && echo closed", &[], &[], true).is_ok_and(|o| o.text().contains("closed"))
     }
 
-    /// What a command has to add to find this panel, when byp would not come here on its own.
+    /// What a command has to add to find this panel, when blx would not come here on its own.
     pub fn must_be_named(&self, remembered: Option<&str>) -> Option<String> {
         let name = match &self.place {
             Place::Host(dir) => dir.clone(),
@@ -461,7 +461,7 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
                 c
             }
         };
-        command.arg("-c").arg(script).arg("byp").args(args);
+        command.arg("-c").arg(script).arg("blx").args(args);
         command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         command
     }
@@ -480,8 +480,8 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
     pub fn pipe(&self, script: &str, args: &[&str], (stdin, length): (&mut (dyn Read + Send), Option<usize>), out: &mut dyn Write, (off, owner): (bool, Option<(u32, u32)>), most: Option<Duration>) -> Result<(bool, String), String> {
         // Docker can lose the end of the input when it comes before the command has started, and PHP would wait for it for ever. So the length is told,
         // or it goes in pieces with the length of each before it, and an empty one at the end.
-        const COUNTED: &str = r#"n=$1 s=$2; shift 2; [ "$n" != 0 ] || exec sh -c "$s" byp "$@" </dev/null; head -c "$n" | sh -c "$s" byp "$@""#;
-        const PIECES: &str = r#"p=$1 s=$2; shift 2; php -d display_errors=0 -r "$p" | sh -c "$s" byp "$@""#;
+        const COUNTED: &str = r#"n=$1 s=$2; shift 2; [ "$n" != 0 ] || exec sh -c "$s" blx "$@" </dev/null; head -c "$n" | sh -c "$s" blx "$@""#;
+        const PIECES: &str = r#"p=$1 s=$2; shift 2; php -d display_errors=0 -r "$p" | sh -c "$s" blx "$@""#;
         const JOIN: &str = r#"$get = function ($n) { $all = ''; while (strlen($all) < $n) { $part = fread(STDIN, $n - strlen($all)); if ($part === false || $part === '') exit(1); $all .= $part; } return $all; };
 while ($n = unpack('N', $get(4))[1]) { if (!fwrite(STDOUT, $get($n))) exit(1); }"#;
         let docker = matches!(self.place, Place::Docker(_));
@@ -535,7 +535,7 @@ while ($n = unpack('N', $get(4))[1]) { if (!fwrite(STDOUT, $get($n))) exit(1); }
             };
             drop(over);
             if late.load(Ordering::Relaxed) {
-                return Err(format!("The panel gave no answer for {} minutes, so byp stopped waiting", most.unwrap_or_default().as_secs() / 60));
+                return Err(format!("The panel gave no answer for {} minutes, so blx stopped waiting", most.unwrap_or_default().as_secs() / 60));
             }
             copied.map_err(|e| e.to_string())?;
             Ok((status?.success(), err.join().unwrap_or_default()))
@@ -573,7 +573,7 @@ while ($n = unpack('N', $get(4))[1]) { if (!fwrite(STDOUT, $get($n))) exit(1); }
     }
 
     /// Hands the notes to the section in the admin area. Switched off it has no such command, and asking for it would be an error in the log.
-    /// The panel alone says whether it is there: byp forgets what it installed when that is undone.
+    /// The panel alone says whether it is there: blx forgets what it installed when that is undone.
     pub fn note(&self, notes: &[u8]) -> Result<Output, String> {
         const NOTE: &str = "$do = Illuminate\\Support\\Facades\\Artisan::class; exit(isset($do::all()['byteprint:note']) ? $do::call('byteprint:note') : 0);";
         self.sh("[ -f extensions/byteprint/extension.json ] || exit 0; exec php -d display_errors=stderr -r \"$1\"", &[&format!("{BOOT} {NOTE}")], notes, false)
@@ -681,7 +681,7 @@ try { echo json_encode($db->table('extensions')->pluck('identifier')); } catch (
                 abouts.insert(folder.to_string(), body.to_string());
             }
         }
-        // The panel's list decides what is there, not what byp can read of it.
+        // The panel's list decides what is there, not what blx can read of it.
         for (id, row) in table {
             if row.state == "error" {
                 state.invalid.insert(id, row.error);
@@ -697,16 +697,18 @@ try { echo json_encode($db->table('extensions')->pluck('identifier')); } catch (
         if !understood {
             return Err(strange(&state.version));
         }
+        let there = |id: &str| state.extensions.contains_key(id) || state.invalid.contains_key(id);
+        crate::names::taken(there("bloxent") || matches!(&self.place, Place::Docker(name) if name == crate::admin::ID));
         Ok(state)
     }
 
-    /// Why the panel's own commands gave no answer byp can use, in words that name the next step.
+    /// Why the panel's own commands gave no answer blx can use, in words that name the next step.
     fn unusable(&self, read: &Output, first: &str) -> String {
         let said = format!("{}\n{}", read.text(), read.err);
         if said.contains("php: not found") || said.contains("php: command not found") {
-            return "PHP was not found on this machine. byp needs the same php command the panel uses; is it in the PATH of root?".into();
+            return "PHP was not found on this machine. blx needs the same php command the panel uses; is it in the PATH of root?".into();
         }
-        // A table came, but not the one byp knows.
+        // A table came, but not the one blx knows.
         let other = read.text().split('\u{1e}').next().is_some_and(|t| t.contains("+--"));
         if other || ["p:extension", "p:theme"].iter().any(|n| said.contains(&format!("no commands defined in the \"{n}\" namespace")) || said.contains(&format!("Command \"{n}:list\" is not defined"))) {
             return strange(&self.version().unwrap_or_default());
@@ -733,7 +735,7 @@ foreach (array_unique(array_filter([$argv[1], getenv('APP_URL') ?: ($m[1] ?? '')
         got.text().trim_end_matches('\n').strip_prefix("plain ").map(str::to_string)
     }
 
-    /// The name of its container when that one ends by itself and byp works in one beside it.
+    /// The name of its container when that one ends by itself and blx works in one beside it.
     pub fn falls(&self) -> Option<&str> {
         let Place::Docker(name) = &self.place else { return None };
         (crate::standin::name(name) != *name).then_some(name)
@@ -791,13 +793,13 @@ $b = @file_get_contents($u, false, $c); $s = 0; foreach ($http_response_header ?
             let mut header = tar::Header::new_gnu();
             header.set_size(bytes.len() as u64);
             header.set_mode(0o600);
-            tar.append_data(&mut header, format!("{id}.byp"), *bytes).map_err(broken)?;
+            tar.append_data(&mut header, format!("{id}.blx"), *bytes).map_err(broken)?;
         }
         let all = tar.into_inner().and_then(flate2::write::GzEncoder::finish).map_err(broken)?;
         self.stage(&all, true)
     }
 
-    /// The panel goes on with what it was told when the byp that said it is gone. Whoever holds the lock waits for that, or both change the panel at once.
+    /// The panel goes on with what it was told when the blx that said it is gone. Whoever holds the lock waits for that, or both change the panel at once.
     /// Whatever works with something handed over has the path in its command line until it ends. What gets all of it through its input says `byteprint-load`.
     pub fn let_finish(&self) -> Result<(), String> {
         const AT_WORK: &str = r#"for p in /proc/[0-9]*/cmdline; do tr '\0' ' ' <"$p" 2>/dev/null | grep -qE '[b]yteprint-(many|load)|artisan ([p]:extension:(install|remove|enable|disable)|[m]igrate)|'"$1"'[A-Za-z0-9]' && { echo yes; exit 0; }; done; echo no"#;
@@ -817,7 +819,7 @@ $b = @file_get_contents($u, false, $c); $s = 0; foreach ($http_response_header ?
 foreach (json_decode(stream_get_contents(STDIN), true) as $n => $words) {
     $out = new Symfony\Component\Console\Output\BufferedOutput();
     try { $code = $kernel->handle(new Symfony\Component\Console\Input\ArgvInput(['artisan', ...$words, '--no-ansi', '--no-interaction']), $out); } catch (Throwable $e) { $code = 1; $out->write($e->getMessage()); }
-    fwrite(STDOUT, "\nbyp ".json_encode([$n, $code, substr($out->fetch(), 0, 4000)], JSON_INVALID_UTF8_SUBSTITUTE)."\n");
+    fwrite(STDOUT, "\nblx ".json_encode([$n, $code, substr($out->fetch(), 0, 4000)], JSON_INVALID_UTF8_SUBSTITUTE)."\n");
 }"#;
         let mut answers: Vec<Result<(), String>> = Vec::new();
         while answers.len() < commands.len() {
@@ -826,7 +828,7 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $n => $words) {
             let done = self.sh("exec php -d mysqlnd.net_read_timeout=600 -r \"$1\" byteprint-many", &[RUN], &input, false);
             let text = done.as_ref().map(Output::text).unwrap_or_default();
             let before = answers.len();
-            for line in text.lines().filter_map(|l| l.strip_prefix("byp ")) {
+            for line in text.lines().filter_map(|l| l.strip_prefix("blx ")) {
                 let Ok((n, code, said)) = serde_json::from_str::<(usize, i64, String)>(line) else { continue };
                 if before + n != answers.len() || answers.len() == commands.len() {
                     break;
@@ -854,7 +856,7 @@ $db = $app->make('db'); foreach (array_slice($argv, 1) as $id) { if (file_exists
         let got = self.sh("c=$1; shift; exec php -r \"$c\" -- \"$@\"", &args, &[], true)?;
         let text = got.text();
         if !text.lines().any(|l| l == "all") {
-            return Err(text.lines().find_map(|l| l.strip_prefix("why ")).map_or_else(|| got.reason(), |why| format!("The panel cannot look into its own tables: {}. byp doctor says more.", package::plain(why))));
+            return Err(text.lines().find_map(|l| l.strip_prefix("why ")).map_or_else(|| got.reason(), |why| format!("The panel cannot look into its own tables: {}. blx doctor says more.", package::plain(why))));
         }
         Ok(text.lines().filter_map(|l| l.strip_prefix("lies ")).map(String::from).collect())
     }
@@ -881,7 +883,7 @@ echo "memory $free""#;
         }
     }
 
-    /// Clears what a byp that was killed had handed over. Only for whoever holds the lock. What a command in the panel still works with stays.
+    /// Clears what a blx that was killed had handed over. Only for whoever holds the lock. What a command in the panel still works with stays.
     pub fn sweep(&self) {
         const SWEEP: &str = r#"busy=$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' ' ')
 for p in "$1"*; do [ -e "$p" ] || continue; case "$busy" in *"$p"*) ;; *) rm -rf -- "$p";; esac; done"#;
@@ -919,7 +921,7 @@ for p in "$1"*; do [ -e "$p" ] || continue; case "$busy" in *"$p"*) ;; *) rm -rf
         }
         let why = done.reason();
         if why.contains("Permission denied") || why.contains("cannot write to") {
-            return Err("the panel may not write its own files. The fix: byp doctor --fix".into());
+            return Err("the panel may not write its own files. The fix: blx doctor --fix".into());
         }
         Err(why)
     }
@@ -1000,7 +1002,7 @@ if ($only) { echo "only\t$p\t$id\n"; } elseif ($argv[1] === 'delete' && gone($p)
         let root = if matches!(self.place, Place::Docker(_)) { Some((0, 0)) } else { None };
         // Steps into each folder first and looks where it really is, so a link cannot lead root somewhere else.
         let done = self.run(&format!("top=$(pwd -P); for d in {WRITABLE}; do [ ! -e \"$d\" ] || (cd -P \"$d\" && [ \"$(pwd -P)\" = \"$top/$d\" ] && chown -Rh \"$1\" .) || exit 1; done"), &[&format!("{uid}:{gid}")], &[], true, root)?;
-        if done.ok { Ok(()) } else { Err("The files could not be changed. Run byp with sudo.".into()) }
+        if done.ok { Ok(()) } else { Err("The files could not be changed. Run blx with sudo.".into()) }
     }
 
     /// Asks the panel's own version rules. Returns whether `version` fits each rule.
@@ -1023,7 +1025,7 @@ if ($only) { echo "only\t$p\t$id\n"; } elseif ($argv[1] === 'delete' && gone($p)
         let script = r#"id=$1; set --; for d in "extensions/$id" "public/assets/extensions/$id" "storage/app/private/extension-files/$id"; do
 if [ -e "$d" ] || [ -L "$d" ]; then set -- "$@" "$d"; fi; done; [ $# = 0 ] || exec tar -czf - -- "$@""#;
         let saved = self.sh(script, &[id], &[], true)?;
-        if saved.ok { Ok(saved.out) } else { Err(format!("What lies in the folder of {id} could not be copied: {}. If it says permission denied: byp doctor --fix", saved.reason())) }
+        if saved.ok { Ok(saved.out) } else { Err(format!("What lies in the folder of {id} could not be copied: {}. If it says permission denied: blx doctor --fix", saved.reason())) }
     }
 
     /// What the database holds about one extension: its row and its settings, as JSON.
@@ -1138,7 +1140,7 @@ if (is_file('bootstrap/cache/config.php')) { passthru('php artisan config:cache 
         let script = r#"set --; for d in extensions public/assets/extensions storage/app; do [ -d "$d" ] && set -- "$@" "$d/."; done
 tar -cf - "$@"; code=$?; [ $code = 0 ] || { [ $code = 1 ] && tar --version 2>/dev/null | grep -q GNU; }"#;
         let got = self.sh(script, &[], &[], true)?;
-        if got.ok { Ok(got.out) } else { Err(format!("The panel's files could not be copied: {}. If it says permission denied: byp doctor --fix", got.err.trim().lines().next().unwrap_or("no reason given"))) }
+        if got.ok { Ok(got.out) } else { Err(format!("The panel's files could not be copied: {}. If it says permission denied: blx doctor --fix", got.err.trim().lines().next().unwrap_or("no reason given"))) }
     }
 
     /// Replaces what is in the three folders. The folders themselves stay, they can be mounts.
@@ -1256,7 +1258,7 @@ echo "\n", json_encode($seen, JSON_INVALID_UTF8_SUBSTITUTE | JSON_FORCE_OBJECT);
     }
 
     /// Every file of the installed extensions, by extension id.
-    /// What the page Byteprint wrote down about the files it installed itself. Nothing there is no fault.
+    /// What the page Bloxent wrote down about the files it installed itself. Nothing there is no fault.
     pub fn page_prints(&self) -> BTreeMap<String, String> {
         const READ: &str = "for f in var/byteprint-before/prints.json storage/app/byteprint-before/prints.json; do [ ! -f \"$f\" ] || exec cat \"$f\"; done";
         self.sh(READ, &[], &[], false).ok().and_then(|read| serde_json::from_slice(&read.out).ok()).unwrap_or_default()
@@ -1366,10 +1368,10 @@ fn strange(version: &str) -> String {
     if old {
         return format!("This panel ({version}) is a test version from before 2.0.0, and its extension commands answer differently. Nothing was changed. Bring the panel to 2.0.0 or newer first.");
     }
-    format!("This byp does not understand the extension commands of panel {version}. It was made for {TRIED}. Nothing was changed. Get the newest byp: byp self-update")
+    format!("This blx does not understand the extension commands of panel {version}. It was made for {TRIED}. Nothing was changed. Get the newest blx: blx self-update")
 }
 
-/// Whether the panel is newer than anything byp was tried with.
+/// Whether the panel is newer than anything blx was tried with.
 pub fn untried(version: &str) -> bool {
     let number = |v: &str| -> Option<(u32, u32)> { let mut n = v.split(['.', '-', '+']); Some((n.next()?.parse().ok()?, n.next()?.parse().ok()?)) };
     number(version).zip(number(TRIED)).is_some_and(|(now, tried)| now > tried)
@@ -1385,9 +1387,9 @@ fn v1_words(place: &str, found: &str) -> String {
     let found = package::plain(found.trim());
     let (version, with) = found.strip_suffix("blueprint").map_or((found.as_str(), ""), |v| (v.trim(), " with Blueprint"));
     let version = if version.is_empty() { String::new() } else { format!(" ({version})") };
-    format!("This is a Pterodactyl v1 panel{version}{with}: {place}. Byteprint is for v2, so nothing was changed. \
-        Keep using Blueprint there, or bring the panel to v2 first: byp move --look says what would happen and changes nothing. \
-        Extensions can come along: byp convert <file>. If you have a v2 panel somewhere else, say where with --panel.")
+    format!("This is a Pterodactyl v1 panel{version}{with}: {place}. Bloxent is for v2, so nothing was changed. \
+        Keep using Blueprint there, or bring the panel to v2 first: blx move --look says what would happen and changes nothing. \
+        Extensions can come along: blx convert <file>. If you have a v2 panel somewhere else, say where with --panel.")
 }
 
 /// The panel's own folders that have to survive a new container.

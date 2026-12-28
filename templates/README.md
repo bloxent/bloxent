@@ -1,8 +1,8 @@
 # __NAME__
 
-An extension for Pterodactyl v2, made with Byteprint.
+An extension for Pterodactyl v2, made with Bloxent.
 
-    byp dev         try it on a test panel; every save is installed again
-    byp validate    run the checks an install runs
-    byp package     make the file you share
+    blx dev         try it on a test panel; every save is installed again
+    blx validate    run the checks an install runs
+    blx package     make the file you share
 

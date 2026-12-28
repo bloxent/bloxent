@@ -74,7 +74,7 @@ class Before
     }
 
     /**
-     * Writes down what the files look like now, the way byp counts them. So `byp doctor` knows a change from this page from one by hand.
+     * Writes down what the files look like now, the way blx counts them. So `blx doctor` knows a change from this page from one by hand.
      * Without a folder it forgets the extension.
      */
     public static function print(string $id, ?string $folder): void

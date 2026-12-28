@@ -16,7 +16,7 @@ use Throwable;
 
 /**
  * Work on servers, told and asked the same way by every extension. docs/shared.md has the three events: byteprint.working, byteprint.job and
- * byteprint.cancel. Byteprint only adds what others cannot say: what the panel does itself, and extensions from before there was one way.
+ * byteprint.cancel. Bloxent only adds what others cannot say: what the panel does itself, and extensions from before there was one way.
  */
 class Jobs
 {

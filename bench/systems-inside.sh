@@ -1,5 +1,5 @@
 # Runs inside a clean system. Started by systems.sh.
-export BYP_BASE=http://127.0.0.1:9009
+export BLX_BASE=http://127.0.0.1:9009
 . /etc/os-release; echo "== $PRETTY_NAME, panel $PANEL, as $MODE"
 bad=0
 ok() { if [ "$1" = 0 ]; then echo "ok   $2"; else echo "FAIL $2"; [ ! -s /tmp/out ] || tail -n 12 /tmp/out | sed 's/^/     /'; bad=1; fi; }
@@ -12,19 +12,19 @@ add() {
 command -v apt-get >/dev/null && quiet apt-get update
 
 # Who installs: root, or somebody with sudo.
-run() { if [ "$MODE" = sudo ]; then su stranger -s /bin/sh -c "export BYP_BASE=$BYP_BASE; cd; $1"; else (cd /root && sh -c "$1"); fi; }
+run() { if [ "$MODE" = sudo ]; then su stranger -s /bin/sh -c "export BLX_BASE=$BLX_BASE; cd; $1"; else (cd /root && sh -c "$1"); fi; }
 S=''
 if [ "$MODE" = sudo ]; then
     add sudo; S='sudo '
     command -v useradd >/dev/null && useradd -m stranger || adduser -D stranger
     echo 'stranger ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/stranger
 fi
-line='curl -fsSL $BYP_BASE/install.sh | sh'
+line='curl -fsSL $BLX_BASE/install.sh | sh'
 if [ "$PANEL" = none ]; then
     # Half of the small systems have only one of the two.
     if [ "$MODE" = root ] && ! command -v curl >/dev/null; then add wget; fi
     command -v curl >/dev/null || command -v wget >/dev/null || add curl
-    command -v curl >/dev/null || line='wget -qO- $BYP_BASE/install.sh | sh'
+    command -v curl >/dev/null || line='wget -qO- $BLX_BASE/install.sh | sh'
 else
     command -v curl >/dev/null || add curl
 fi
@@ -70,17 +70,17 @@ fi
 case $PANEL in docker:*)
     if command -v apt-get >/dev/null; then add docker.io; command -v docker >/dev/null || add docker-cli
     elif command -v apk >/dev/null; then
-        # Under the name podman, to see that byp takes it when there is no docker. The real Podman is not tried here.
+        # Under the name podman, to see that blx takes it when there is no docker. The real Podman is not tried here.
         add docker-cli; tool=podman; mv "$(command -v docker)" /usr/bin/podman
     else quiet dnf install -y podman-docker || true; fi
-    export BYP_PANEL=$PANEL-panel-1
+    export BLX_PANEL=$PANEL-panel-1
     up() { ${tool:-docker} exec "${PANEL#docker:}-panel-1" sh -c '[ "$(curl -s http://127.0.0.1/ | wc -c)" -gt 500 ]'; }
-    [ "$MODE" = root ] || echo 'Defaults env_keep += "BYP_PANEL"' >> /etc/sudoers.d/stranger ;;
+    [ "$MODE" = root ] || echo 'Defaults env_keep += "BLX_PANEL"' >> /etc/sudoers.d/stranger ;;
 esac
 
 if [ "$PANEL" = none ]; then
-    run "${line%|*} > inst.sh; BYP_BASE=http://127.0.0.1:1 sh inst.sh" >/tmp/out 2>&1; code=$?
-    [ $code != 0 ] && [ ! -e /usr/local/bin/byp ]; ok $? "no connection: it stops, nothing is installed"
+    run "${line%|*} > inst.sh; BLX_BASE=http://127.0.0.1:1 sh inst.sh" >/tmp/out 2>&1; code=$?
+    [ $code != 0 ] && [ ! -e /usr/local/bin/blx ]; ok $? "no connection: it stops, nothing is installed"
     mount --bind /small /usr/local/bin 2>/dev/null || { mv /usr/local/bin /usr/local/bin.kept 2>/dev/null; ln -s /small /usr/local/bin; }
     run "$line" >/tmp/out 2>&1; code=$?
     [ $code != 0 ] && grep -q "disk full" /tmp/out && [ -z "$(ls -A /small)" ]; ok $? "full disk: it says so and leaves nothing behind"
@@ -88,44 +88,44 @@ if [ "$PANEL" = none ]; then
 fi
 
 run "$line" >/tmp/out 2>&1; code=$?
-[ $code = 0 ] && run "byp version" >/dev/null; ok $? "the install line"
-run "${S}byp version" >/tmp/out 2>&1; ok $? "${S}byp is found"
+[ $code = 0 ] && run "blx version" >/dev/null; ok $? "the install line"
+run "${S}blx version" >/tmp/out 2>&1; ok $? "${S}blx is found"
 [ "$(stat -c %a /var/lib/byteprint)" = 700 ]; ok $? "its folder is private"
 
 if [ "$PANEL" = none ]; then
-    run "byp info" >/tmp/out 2>&1; code=$?
+    run "blx info" >/tmp/out 2>&1; code=$?
     [ $code = 1 ] && grep -qi "panel" /tmp/out && ! grep -qi "panic" /tmp/out; ok $? "without a panel it says how to go on"
-    run "mkdir -p work && cd work && byp init first --template page && cd first && byp package" >/tmp/out 2>&1
-    grep -q "Node" /tmp/out || run "ls work/first/*.byp" >/dev/null 2>&1; ok $? "a new extension is begun without a panel"
+    run "mkdir -p work && cd work && blx init first --template page && cd first && blx package" >/tmp/out 2>&1
+    grep -q "Node" /tmp/out || run "ls work/first/*.blx" >/dev/null 2>&1; ok $? "a new extension is begun without a panel"
 else
-    [ "$PANEL" != real ] || { grep -q "/srv/www/panel" /tmp/out || run "${S}byp info" 2>&1 | grep -q 2.0; }; ok $? "the panel is found by itself"
-    run "${S}byp doctor" >/tmp/out 2>&1; grep -q "2.0.0, healthy" /tmp/out; ok $? "doctor sees the page"
-    run "${S}byp install announcements --yes" >/tmp/out 2>&1 && up; ok $? "an extension from the list"
-    run "${S}byp install /tmp/ext/notes.byp" >/tmp/out 2>&1 && up; ok $? "one with a table"
-    run "${S}byp install /tmp/ext/kills.byp" >/tmp/out 2>&1; [ $? = 1 ] && grep -q "as it was" /tmp/out && up; ok $? "one that kills the panel goes back"
-    run "${S}byp remove notes --yes && ${S}byp undo --yes" >/tmp/out 2>&1 && run "${S}byp list" | grep -q -i notes; ok $? "remove and undo"
-    gh() { run "${S}env BYP_GITHUB=$BYP_BASE/$1 byp $2"; }
-    version() { run "${S}byp list" | grep -i good | grep -q "$1"; }
+    [ "$PANEL" != real ] || { grep -q "/srv/www/panel" /tmp/out || run "${S}blx info" 2>&1 | grep -q 2.0; }; ok $? "the panel is found by itself"
+    run "${S}blx doctor" >/tmp/out 2>&1; grep -q "2.0.0, healthy" /tmp/out; ok $? "doctor sees the page"
+    run "${S}blx install announcements --yes" >/tmp/out 2>&1 && up; ok $? "an extension from the list"
+    run "${S}blx install /tmp/ext/notes.blx" >/tmp/out 2>&1 && up; ok $? "one with a table"
+    run "${S}blx install /tmp/ext/kills.blx" >/tmp/out 2>&1; [ $? = 1 ] && grep -q "as it was" /tmp/out && up; ok $? "one that kills the panel goes back"
+    run "${S}blx remove notes --yes && ${S}blx undo --yes" >/tmp/out 2>&1 && run "${S}blx list" | grep -q -i notes; ok $? "remove and undo"
+    gh() { run "${S}env BLX_GITHUB=$BLX_BASE/$1 blx $2"; }
+    version() { run "${S}blx list" | grep -i good | grep -q "$1"; }
     gh gh1 "install https://github.com/demo/project --yes" >/tmp/out 2>&1 && version 1.0.0 && up; ok $? "from a GitHub link"
     gh gh2 "update --yes" >/tmp/out 2>&1 && version 1.1.0 && up; ok $? "update from there"
-    run "${S}byp undo --yes" >/tmp/out 2>&1 && version 1.0.0 && up; ok $? "undo the update"
-    run "${S}byp remove good --yes" >/tmp/out 2>&1 && ! version 1 && up; ok $? "remove"
-    run "${S}byp backup" >/tmp/out 2>&1; ok $? "backup"
+    run "${S}blx undo --yes" >/tmp/out 2>&1 && version 1.0.0 && up; ok $? "undo the update"
+    run "${S}blx remove good --yes" >/tmp/out 2>&1 && ! version 1 && up; ok $? "remove"
+    run "${S}blx backup" >/tmp/out 2>&1; ok $? "backup"
     if [ "$PANEL" = real ]; then
         [ -z "$(find /srv/www/panel/extensions /srv/www/panel/public/assets /srv/www/panel/storage ! -user $web)" ]; ok $? "every file belongs to the web server's user"
     fi
-    run "${S}byp remove notes --yes; ${S}byp remove announcements --yes" >/tmp/out 2>&1; ok $? "removed again"
+    run "${S}blx remove notes --yes; ${S}blx remove announcements --yes" >/tmp/out 2>&1; ok $? "removed again"
 fi
 
-run "${S}byp self-update" >/tmp/out 2>&1; code=$?
+run "${S}blx self-update" >/tmp/out 2>&1; code=$?
 [ $code = 0 ] && grep -q "is the newest" /tmp/out; ok $? "self-update: nothing newer"
-printf x >> /usr/local/bin/byp
-run "${S}byp self-update" >/tmp/out 2>&1 && run "${S}byp self-update" | grep -q "is the newest"; ok $? "self-update: another build takes its place"
+printf x >> /usr/local/bin/blx
+run "${S}blx self-update" >/tmp/out 2>&1 && run "${S}blx self-update" | grep -q "is the newest"; ok $? "self-update: another build takes its place"
 run "$line" >/tmp/out 2>&1; ok $? "the install line a second time"
 run "$line -s -- --remove" >/tmp/out 2>&1; code=$?
-[ $code = 0 ] && ! run "command -v byp" >/dev/null 2>&1 && [ ! -e /usr/bin/byp ] && [ ! -L /usr/bin/byp ] && [ -d /var/lib/byteprint ]; ok $? "taken out, restore points stay"
+[ $code = 0 ] && ! run "command -v blx" >/dev/null 2>&1 && [ ! -e /usr/bin/blx ] && [ ! -L /usr/bin/blx ] && [ -d /var/lib/byteprint ]; ok $? "taken out, restore points stay"
 [ "$PANEL" = none ] || { up; ok $? "the panel is up"; }
-run "$line" >/tmp/out 2>&1 && run "byp version" >/dev/null 2>&1; ok $? "installed again"
+run "$line" >/tmp/out 2>&1 && run "blx version" >/dev/null 2>&1; ok $? "installed again"
 run "$line -s -- --remove" >/dev/null 2>&1
 [ "$PANEL" = none ] || { up; ok $? "taken out for good, the panel is up"; }
 exit $bad

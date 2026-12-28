@@ -1,6 +1,6 @@
 // What needs somebody, in plain words, each with what solves it.
 import { createElement as h } from 'react';
-import { Command, Dot, Face, Lines, useAction } from './ui.js';
+import { Command, Dot, Face, Lines, shown, useAction } from './ui.js';
 import { Act, start, useWork } from './work.js';
 import { ago, list, nameOf, t } from './words.js';
 
@@ -36,7 +36,7 @@ export function Trouble({ one, refresh, face = true }) {
     const on = (done) => run('on', `/api/admin/extensions/${one.id}/enable`, done);
     const icon = face && h(Face, { id: one.id, icon: one.icon, size: 36 });
     const wait = { disabled: busy !== null };
-    if (state === 'stateUnread') return h(Item, { tone, title: t('unread', { name: one.id }), text: t('unreadText'), note: one.error }, h(Command, { text: `sudo byp remove ${one.id}` }));
+    if (state === 'stateUnread') return h(Item, { tone, title: t('unread', { name: one.id }), text: t('unreadText'), note: one.error }, h(Command, { text: `sudo blx remove ${one.id}` }));
     if (state === 'stateDown') {
         return h(Item, { tone, face: icon, title: t('down', { name }), text: t(UNFIT.test(one.error) ? 'unfitText' : 'downText'), note: one.error },
             h('div', { className: 'byp-presses' }, h(Press, { main: true, ...wait, onClick: () => on(t('isOn', { name })) }, t('tryAgain')),
@@ -74,9 +74,9 @@ export function Needs({ extensions, themes, notes, updates, refresh }) {
     // A change that never told its end. While it is young, it may still be at work.
     const begun = notes.begun && Date.now() / 1000 - notes.begun.time > 1200 ? [notes.begun] : [];
     const cut = begun.concat(notes.begun?.cut ?? [], notes.state?.cut ?? []);
-    const cutNames = [...new Set(cut.flatMap((one) => one.ids ?? []))].map((id) => nameOf(extensions.find((one) => one.id === id) ?? { id, name: id }));
+    const cutNames = [...new Set(cut.flatMap((one) => one.ids ?? []))].map((id) => nameOf(extensions.find((one) => one.id === id) ?? { id, name: shown(id) }));
     const doctor = notes.doctor;
-    // What the check found about parts that do not fit is said in the words of the reader; the rest are sentences of byp.
+    // What the check found about parts that do not fit is said in the words of the reader; the rest are sentences of blx.
     const unfit = (doctor?.unfit ?? []).filter((one) => extensions.some((other) => other.id === one.id && other.enabled && other.version === one.version));
     const fixes = (doctor?.fixes ?? []).filter((fix) => !fix.unfit);
     const stopped = notes.stopped ?? [];
@@ -87,13 +87,13 @@ export function Needs({ extensions, themes, notes, updates, refresh }) {
     return h('section', { className: 'byp-box byp-needs', 'aria-label': t('needs') },
         h('header', { className: 'byp-box-head' }, h('h2', {}, t('needs'))),
         h('ul', { className: 'byp-need-list' },
-            cut.length > 0 && h(Item, { tone: 'bad', title: t('cut'), text: list(cutNames) }, h(Command, { text: 'sudo byp undo --cut-off', about: t('cutText') })),
-            theme && h(Item, { tone: 'bad', title: t('themeBad', { name: theme.name }), text: t('themeBadText'), note: theme.problem }, h(Command, { text: 'sudo byp theme classic' })),
+            cut.length > 0 && h(Item, { tone: 'bad', title: t('cut'), text: list(cutNames) }, h(Command, { text: 'sudo blx undo --cut-off', about: t('cutText') })),
+            theme && h(Item, { tone: 'bad', title: t('themeBad', { name: theme.name }), text: t('themeBadText'), note: theme.problem }, h(Command, { text: 'sudo blx theme classic' })),
             stopped.map((one) => h(Item, { key: one.id, tone: 'bad', title: t('stopped', { name: list([...new Set([named(one.id), ...one.names.slice(1)])]) }), text: t('stoppedText', one), note: one.reason }, h(Newer, { id: one.id, updates, refresh }))),
             wrong.map((one) => h(Trouble, { key: one.id, one, refresh })),
-            changed && h(Item, { tone: 'care', title: t('panelNew'), text: t('panelNewText', notes) }, h(Command, { text: 'sudo byp doctor' })),
+            changed && h(Item, { tone: 'care', title: t('panelNew'), text: t('panelNewText', notes) }, h(Command, { text: 'sudo blx doctor' })),
             !changed && unfit.map((one) => h(Item, { key: one.id, tone: 'care', title: t('partsGone', { name: named(one.id) }), text: t('partsGoneText'), note: one.parts.join('\n') }, h(Newer, { id: one.id, updates, refresh }))),
-            fixes.map((fix) => h(Item, { key: fix.command + fix.reason, tone: 'care', title: t('doctorFound'), text: h('span', { dir: 'ltr' }, fix.reason) }, h(Command, { text: fix.command }))),
+            fixes.map((fix) => h(Item, { key: fix.command + fix.reason, tone: 'care', title: t('doctorFound'), text: h('span', { dir: 'ltr' }, shown(fix.reason)) }, h(Command, { text: fix.command }))),
             updates.length > 0 && h(Updates, { updates, refresh }),
         ));
 }

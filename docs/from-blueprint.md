@@ -1,16 +1,16 @@
 # Coming from Blueprint
 
-Blueprint is for Pterodactyl v1 and will not support v2. Byteprint does the same job on v2 and is written the same way:
+Blueprint is for Pterodactyl v1 and will not support v2. Bloxent does the same job on v2 and is written the same way:
 `conf.yml`, `Components.yml`, `Console.yml`. It is a separate project with its own code and has nothing to do with
 Blueprint or Pterodactyl.
 
 ## Bring an extension over
 
-    byp convert my-extension.blueprint
+    blx convert my-extension.blueprint
     cd my-extension
-    byp dev
+    blx dev
 
-`byp convert` takes a `.blueprint` file or the folder of an extension, writes a new folder and leaves yours alone. It
+`blx convert` takes a `.blueprint` file or the folder of an extension, writes a new folder and leaves yours alone. It
 
 - moves PHP to the names v2 uses: the library, form requests, settings, routes, views;
 - lets v1 components run: `@/api/http`, `ServerContext`, `useFlash`, `useStoreState`, `@/components/elements/…`, `react-router-dom`,
@@ -22,7 +22,7 @@ Blueprint or Pterodactyl.
 ### What it leaves to you
 
 **Bare words in scripts.** v1 filled in `{name}`, `{version}`, `{author}` and the others everywhere, also in the middle of JavaScript. There, `{name}` is
-mostly a variable, so Byteprint only fills it in directly after a quote. `byp convert` and `byp validate` name the file and line
+mostly a variable, so Bloxent only fills it in directly after a quote. `blx convert` and `blx validate` name the file and line
 where a bare word has no variable of that name. Write `'{name}'`, or `{'{name}'}` between HTML tags in a component.
 `{identifier}` is always filled in.
 
@@ -50,42 +50,42 @@ On v2 none of this works: use the disk `{fs}`, a command in PHP, and [a theme](t
 
 ### The starting points
 
-| `blueprint -init` | Byteprint |
+| `blueprint -init` | Bloxent |
 |---|---|
-| Barebones | `byp init my-extension --template barebones` |
-| Theming fundamentals | `byp create my-look --template theme`, or `layout` to rebuild pages |
-| Admin configuration | `byp init my-extension --template form` |
-| Working with components | `byp init my-extension --template components` |
-| Console and schedules | `byp init my-extension --template console` |
+| Barebones | `blx init my-extension --template barebones` |
+| Theming fundamentals | `blx create my-look --template theme`, or `layout` to rebuild pages |
+| Admin configuration | `blx init my-extension --template form` |
+| Working with components | `blx init my-extension --template components` |
+| Console and schedules | `blx init my-extension --template console` |
 
 It cannot know whether everything still does what you meant. Go through the pages once. And check the licence before you
 share a version of somebody else's extension.
 
 ## The commands
 
-| Blueprint | Byteprint |
+| Blueprint | Bloxent |
 |---|---|
-| `blueprint -install a b`, `-remove a b` | `byp install a.byp b.byp`, `byp remove a b` |
-| `-query name` | `byp query name`, all of them: `byp list` |
-| `-init` | `byp init` |
-| `-build`, `-watch` | `byp build`, `byp watch` |
-| `-export` | `byp export`. There is no `expose`: Byteprint uploads nothing |
-| `-dist` | Not needed, `byp` brings the types along |
+| `blueprint -install a b`, `-remove a b` | `blx install a.blx b.blx`, `blx remove a b` |
+| `-query name` | `blx query name`, all of them: `blx list` |
+| `-init` | `blx init` |
+| `-build`, `-watch` | `blx build`, `blx watch` |
+| `-export` | `blx export`. There is no `expose`: Bloxent uploads nothing |
+| `-dist` | Not needed, `blx` brings the types along |
 | `-wipe` | Not needed, your folder is yours to delete |
-| `-debug 100`, `-info`, `-version`, `-help` | `byp debug 100`, `byp info`, `byp version`, `byp help` |
-| `source blueprint` | `source <(byp completions bash)`, also `zsh` and `fish` |
-| `-upgrade` | `byp self-update` |
+| `-debug 100`, `-info`, `-version`, `-help` | `blx debug 100`, `blx info`, `blx version`, `blx help` |
+| `source blueprint` | `source <(blx completions bash)`, also `zsh` and `fish` |
+| `-upgrade` | `blx self-update` |
 
-The old way of writing works too: `byp -install`, `-r`, `-b`, `-e` and the others.
+The old way of writing works too: `blx -install`, `-r`, `-b`, `-e` and the others.
 
 ## What is new
 
 | | |
 |---|---|
-| `byp undo` | Back to before the last change, also the database |
-| `byp doctor` | Finds the problem and the command that fixes it, or the extension that causes it |
-| `byp off --all` | Everything off in an emergency, and back on |
-| `byp lab` | A practice panel on your machine |
+| `blx undo` | Back to before the last change, also the database |
+| `blx doctor` | Finds the problem and the command that fixes it, or the extension that causes it |
+| `blx off --all` | Everything off in an emergency, and back on |
+| `blx lab` | A practice panel on your machine |
 | `settings:` in `conf.yml` | A settings form without a view or controller |
 | `requests.routers.server` | An API for one server, with the check who may see it |
 | `Places:` in `Components.yml` | 159 places instead of about 50 |

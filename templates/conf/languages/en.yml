@@ -1,5 +1,5 @@
 # One file for each language, all with the same keys. Whatever is missing in another one is shown in English.
-# A page: const { t } = useExtensionTranslation('ui'); t('delete')   PHP: $byteprint->say('delete')
+# A page: const { t } = useExtensionTranslation('ui'); t('delete')   PHP: $bloxent->say('delete')
 
 menu: "__NAME__"
 description: "Say in one sentence what it does."

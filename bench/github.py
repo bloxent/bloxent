@@ -1,4 +1,4 @@
-"""A pretended GitHub on this machine: github.py <file.byp[,file.byp]> <tag> [port] [number of the project] [its name today]. Set BYP_GITHUB=http://127.0.0.1:<port> for byp."""
+"""A pretended GitHub on this machine: github.py <file.blx[,file.blx]> <tag> [port] [number of the project] [its name today]. Set BLX_GITHUB=http://127.0.0.1:<port> for blx."""
 import hashlib, http.server, json, pathlib, sys
 
 files, tag = {pathlib.Path(f).name: pathlib.Path(f).read_bytes() for f in sys.argv[1].split(",") if f}, sys.argv[2]

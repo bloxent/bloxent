@@ -1,4 +1,4 @@
-# Local test panel for Byteprint. Never expose this: the passwords are test values.
+# Local test panel for Bloxent. Never expose this: the passwords are test values.
 name: ${BENCH:-byteprint-bench}
 services:
   database:

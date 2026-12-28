@@ -64,7 +64,7 @@ fn said(command: &mut Command) -> Option<String> {
 
 /// PHP on this machine, else the practice panel, else an image of the panel, without a network and without any folder of this machine.
 fn runner(need: (u32, u32)) -> Option<Command> {
-    let wish = std::env::var("BYP_PHP").unwrap_or_default();
+    let wish = crate::names::var("PHP").unwrap_or_default();
     if wish == "none" {
         return None;
     }

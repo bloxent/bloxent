@@ -30,7 +30,7 @@ const Credit = () => {
     useEffect(() => setSaid([...document.querySelectorAll('a[href="https://zrzur.com"]')].some((one) => !one.closest('[data-byteprint-credit]') && one.offsetParent)), []);
     if (said) return null;
     return h('p', { dir: 'ltr', 'data-byteprint-credit': '', className: 'py-4 text-center text-xs text-muted-foreground' },
-        'Byteprint by ', h('a', { href: 'https://zrzur.com', target: '_blank', rel: 'noopener noreferrer', className: 'underline-offset-4 hover:text-foreground hover:underline' }, 'Zrzur'), ' \u00a9 2026');
+        'Bloxent by ', h('a', { href: 'https://zrzur.com', target: '_blank', rel: 'noopener noreferrer', className: 'underline-offset-4 hover:text-foreground hover:underline' }, 'Zrzur'), ' \u00a9 2026');
 };
 
 export default definePterodactylExtension({

@@ -1,4 +1,4 @@
-# The practice panel of byp lab. It only listens on this machine.
+# The practice panel of blx lab. It only listens on this machine.
 name: ${LAB_NAME}
 services:
   database:

@@ -1,3 +1,3 @@
 <?php
 
-$this->info($byteprint->dbGet('{identifier}', 'message', 'Hello').' from {name}');
+$this->info($bloxent->dbGet('{identifier}', 'message', 'Hello').' from {name}');

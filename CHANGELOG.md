@@ -1,8 +1,20 @@
 # Changelog
 
-## 0.6.1
+## 0.7.0
 
-- At the bottom of every page of the panel stands "Byteprint by Zrzur", once, with every look
+- **Byteprint is called Bloxent now, and `byp` is `blx`.** Only the name changes. Your panel, settings, extensions, rights, backups and restore points stay where they are
+- After `byp self-update` the program is `blx`, and `byp` goes on working as another name of it. So do `BYP_HOME` and the other variables, and packages that end in `.byp`
+- New packages end in `.blx`. The page of the panel takes `.blx`, `.byp`, `.pteroext` and `.zip`
+- An extension that was installed from `github.com/byteprinthq` gets its updates from `github.com/bloxent`, without a question. No other name on GitHub is treated like that
+- Fixed: an extension installed straight from its GitHub address was not updated when the list offers it from that very project; `update` said that it came from another place
+- The page of the panel is `bloxent` wherever you type or read a name: `blx remove bloxent`, `undo`, `update`, `install`, `show`, `on`, `off`, `query`. `byteprint`
+  goes on working, and `--json` still answers with it, because the panel knows the page by it
+- `blx install bloxent` and `blx update bloxent` bring the page that belongs to this `blx`, and nothing else
+- For builders: the library is `$bloxent` in views, scripts and all guides, and its classes are also there as `Bloxent\Runtime\...`. `$byteprint`, `$blueprint` and
+  `Byteprint\Runtime\...` are the same things and stay
+- New projects are made in `.bloxent`, and `blx init --ci` writes `.github/workflows/bloxent.yml`. A project that has the older ones keeps them
+- What keeps its old name inside, and why, is in [docs/old-names.md](docs/old-names.md)
+- At the bottom of every page of the panel stands "Bloxent by Zrzur", once, with every look
 - The licence says that this line stays visible. Everything else in it is as it was, and versions up to 0.6.0 keep the licence they came with
 
 ## 0.6.0

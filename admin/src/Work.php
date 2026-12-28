@@ -185,7 +185,7 @@ class Work
             // Going back: the copy is what gets installed, so it must not be replaced before that is done.
             $source = $path;
             if ($path === Before::file($new->id)) {
-                $path = tempnam(sys_get_temp_dir(), 'byp');
+                $path = tempnam(sys_get_temp_dir(), 'blx');
                 copy($source, $path);
             }
             $kept = Before::keep($new->id, $old->version, $old->directory);

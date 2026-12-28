@@ -1,4 +1,4 @@
-// Written by byp. It is replaced on every check, so change nothing here.
+// Written by blx. It is replaced on every check, so change nothing here.
 import { loadConfigFromFile } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { pterodactylTestAliases, pterodactylTestDirectory, pterodactylTestSetup } from '@pterodactyl/sdk/vitest';

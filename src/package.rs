@@ -129,7 +129,7 @@ fn as_php_means(mut all: serde_json::Value) -> serde_json::Value {
     all
 }
 
-/// An extension the panel has accepted. The panel's word counts: what byp does not understand is left out, and it is never missing.
+/// An extension the panel has accepted. The panel's word counts: what blx does not understand is left out, and it is never missing.
 /// The second answer is false when nothing of it could be read. `version` is the panel's word for it.
 pub fn installed_manifest(id: &str, bytes: &[u8], version: &str) -> (Manifest, bool) {
     if let Ok(manifest) = parse_manifest(bytes).map(|m| Manifest { id: id.into(), ..m }) {
@@ -157,7 +157,7 @@ pub fn parse_manifest(bytes: &[u8]) -> Result<Manifest, String> {
         let hint = if bytes.starts_with(b"\xef\xbb\xbf") { " Save it as UTF-8 without BOM." } else { "" };
         format!("extension.json cannot be read, there is a mistake near line {}: {e}.{hint}", e.line())
     })?;
-    let mut manifest: Manifest = serde_json::from_value(all).map_err(|e| format!("extension.json cannot be read: {e}. There is a mistake in it, or it was made for a newer byp: byp self-update"))?;
+    let mut manifest: Manifest = serde_json::from_value(all).map_err(|e| format!("extension.json cannot be read: {e}. There is a mistake in it, or it was made for a newer blx: blx self-update"))?;
     if manifest.version.is_empty() || manifest.version.len() > 64 || !manifest.version.chars().all(|c| c.is_ascii_alphanumeric() || ".-+_".contains(c)) {
         return Err("extension.json has a version that is not allowed. Use a number such as 1.0.0.".into());
     }
@@ -253,7 +253,7 @@ pub fn styles(files: &Files) -> style::Findings {
 const LEFT_OUT: &[&str] = &["node_modules", "after", "package.json", "package-lock.json", "tsconfig.json", "tsconfig.editor.json", "vite.config.mjs", "postcss.config.mjs"];
 
 impl Package {
-    /// Something from outside. Byteprint's own section never comes this way.
+    /// Something from outside. Bloxent's own section never comes this way.
     pub fn open(path: &Path) -> Result<Self, String> {
         let package = Self::unchecked(path)?;
         package.not_ours()?;
@@ -261,7 +261,7 @@ impl Package {
     }
 
     pub fn not_ours(&self) -> Result<(), String> {
-        if self.manifest.id == crate::admin::ID { Err("The name byteprint belongs to Byteprint itself. An extension needs a name of its own, in conf.yml or extension.json.".into()) } else { Ok(()) }
+        if self.manifest.id == crate::admin::ID { Err("The name \"byteprint\" belongs to Bloxent itself. An extension needs a name of its own, in conf.yml or extension.json.".into()) } else { Ok(()) }
     }
 
     fn unchecked(path: &Path) -> Result<Self, String> {
@@ -286,7 +286,7 @@ impl Package {
             let mut entry = zip.by_index(n).map_err(|e| format!("The package is damaged: {e}."))?;
             let name = entry.name().map_err(|e| format!("The package is damaged: {e}."))?.to_string();
             if name.contains('\\') {
-                return Err(format!("The package was made with a tool that writes wrong file names: {}. Make it with byp package.", plain(&name)));
+                return Err(format!("The package was made with a tool that writes wrong file names: {}. Make it with blx package.", plain(&name)));
             }
             let safe = !name.contains('\0')
                 && !name.contains(':')
@@ -301,7 +301,7 @@ impl Package {
             if entry.is_dir() || name.ends_with('/') {
                 continue;
             }
-            // The panel reads ./a and a as the same file, so byp has to as well.
+            // The panel reads ./a and a as the same file, so blx has to as well.
             let name = Path::new(&name).components().filter_map(|c| if let Component::Normal(part) = c { part.to_str() } else { None }).collect::<Vec<_>>().join("/");
             let mut bytes = Vec::new();
             entry.by_ref().take(left + 1).read_to_end(&mut bytes).map_err(|e| format!("The package is damaged: {e}."))?;
@@ -328,7 +328,7 @@ impl Package {
             for entry in entries.flatten() {
                 let (path, name) = (entry.path(), entry.file_name().to_string_lossy().to_string());
                 let kind = entry.file_type().map_err(|e| e.to_string())?;
-                let source = [".ts", ".tsx", ".map", ".byp", ".pteroext"].iter().any(|end| name.ends_with(end));
+                let source = [".ts", ".tsx", ".map", ".blx", ".byp", ".pteroext"].iter().any(|end| name.ends_with(end));
                 if kind.is_symlink() || source || name.starts_with('.') || LEFT_OUT.contains(&name.as_str()) {
                     continue;
                 }

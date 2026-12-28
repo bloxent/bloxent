@@ -1,4 +1,4 @@
-// Written by byp. It is replaced on every check, so change nothing here.
+// Written by blx. It is replaced on every check, so change nothing here.
 // Draws every part this theme changes with the panel's own test data, and looks for parts put where they cannot work.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

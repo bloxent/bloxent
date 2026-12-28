@@ -25,7 +25,7 @@ export default function More({ shelf, shelfPending, extensions, themes, notes, u
         const local = shelf?.why === 'local';
 
         return h('div', { className: 'byp-stack' }, h(File, { refresh }),
-            h('div', { className: 'byp-empty' }, h('p', {}, t(local ? 'listLocal' : 'listAway')), local ? h(Command, { text: 'byp search' }) : h('button', { type: 'button', className: 'byp-main', disabled: asking, onClick: again }, t('tryAgain'))));
+            h('div', { className: 'byp-empty' }, h('p', {}, t(local ? 'listLocal' : 'listAway')), local ? h(Command, { text: 'blx search' }) : h('button', { type: 'button', className: 'byp-main', disabled: asking, onClick: again }, t('tryAgain'))));
     }
     const offered = shelf.extensions.filter((one) => one.file && one.id !== 'byteprint');
     const here = new Set([...extensions, ...themes].map((one) => one.id));

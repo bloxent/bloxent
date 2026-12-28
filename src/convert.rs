@@ -21,7 +21,7 @@ const NPM: &[(&str, &str)] = &[
     ("uuid", "^11"), ("chart.js", "^4"), ("react-chartjs-2", "^5"), ("framer-motion", "^12"), ("qrcode.react", "^4"), ("react-fast-compare", "^3"), ("i18next", "^25"), ("react-i18next", "^15"), ("copy-to-clipboard", "^3"),
 ];
 
-const LEFT_OUT: &[&str] = &[".git", ".github", "node_modules", ".dist", ".kit", ".byteprint"];
+const LEFT_OUT: &[&str] = &[".git", ".github", "node_modules", ".dist", ".kit", ".bloxent", ".byteprint"];
 
 fn rule(text: &str) -> Regex {
     Regex::new(text).expect("the rules are part of the program")
@@ -94,7 +94,7 @@ fn php(id: &str, text: &str) -> String {
     rule(&format!(r"blueprint\.extensions\.{who}\.")).replace_all(&text, "{viewcontext}.").into_owned()
 }
 
-/// The words byp fills in. A text that means them literally gets a ! in front.
+/// The words blx fills in. A text that means them literally gets a ! in front.
 fn literal(path: &str, text: &str) -> String {
     let words = rule(r"(.?)\{(identifier[\^!]?|name!?|author|version|random|timestamp|mode|target|is_target|root(?:/public|/data|/fs)?|webroot(?:/public|/fs)?|viewcontext|appcontext|engine|fs(?:/private)?|runtime)\}");
     words.replace_all(text, |found: &Captures| {
@@ -154,10 +154,10 @@ fn look(path: &str, text: &str, todo: &mut Todo) {
             add("calls notifyAfter or notifyNow, which did nothing in v1 either; use $blueprint->alert()".into());
         }
         if text.contains("->extensionMetadata(") {
-            add("calls extensionMetadata, which always answers null here, because Byteprint asks no shop".into());
+            add("calls extensionMetadata, which always answers null here, because Bloxent asks no shop".into());
         }
         if rule(r"\b(shell_exec|exec|system|passthru|proc_open|popen)\s*\(").is_match(text) {
-            add("starts a program on the server. The panel in Docker has no bash and its files cannot be changed; do it in PHP with Storage::disk({fs}), see https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md".into());
+            add("starts a program on the server. The panel in Docker has no bash and its files cannot be changed; do it in PHP with Storage::disk({fs}), see https://github.com/bloxent/bloxent/blob/main/docs/recipes.md".into());
         }
     }
     if path.ends_with(".blade.php") {
@@ -200,8 +200,8 @@ fn make(ui: &mut Ui, from: &str, at: &Path) -> Result<Value, String> {
     if !crate::package::valid_id(&id) {
         return Err(format!("info.identifier {} is not allowed on v2. Use small letters, digits and hyphens.", plain(&id)));
     }
-    if id == crate::admin::ID {
-        return Err(format!("The name {id} belongs to Byteprint itself. Give the extension another info.identifier in its conf.yml first."));
+    if crate::names::is_page(&id) {
+        return Err(format!("The name \"{id}\" belongs to Bloxent itself. Give the extension another info.identifier in its conf.yml first."));
     }
     // Nothing of a stranger's package is written before every path in it was looked at.
     if let Some(why) = conf.leaves() {
@@ -266,9 +266,9 @@ fn make(ui: &mut Ui, from: &str, at: &Path) -> Result<Value, String> {
     let refused = styles(&id, &conf, &all, &mut todo);
     if !refused.is_empty() {
         for (file, what) in &refused {
-            ui.step(Dot::Bad, "Refused", &format!("{file} repaints the panel ({}), so byp install will not take it as it is", plain(&what.join(", "))));
+            ui.step(Dot::Bad, "Refused", &format!("{file} repaints the panel ({}), so blx install will not take it as it is", plain(&what.join(", "))));
         }
-        ui.line(&format!("  {} {}", ui.soft("A new look for the whole panel is a theme on v2:"), ui.cmd(&format!("byp create {id}-theme --template theme"))));
+        ui.line(&format!("  {} {}", ui.soft("A new look for the whole panel is a theme on v2:"), ui.cmd(&format!("blx create {id}-theme --template theme"))));
         ui.line(&ui.soft(&format!("  Styles for your own parts start with .{id}-x (components) or .{id}-page (admin page).")));
         ui.line(&ui.soft("  Whoever wants it as it is adds --allow-design."));
     }
@@ -291,11 +291,11 @@ fn make(ui: &mut Ui, from: &str, at: &Path) -> Result<Value, String> {
     }
     ui.line("");
     if left == 0 {
-        ui.line(&ui.bold("Nothing left that byp knows of. Try it, then go through its pages yourself."));
+        ui.line(&ui.bold("Nothing left that blx knows of. Try it, then go through its pages yourself."));
     } else {
         ui.line(&ui.bold(&format!("{left} left to look at. Everything else is done.")));
     }
-    ui.line(&format!("Try it on a test panel: {}", ui.cmd(&format!("cd {id} && byp dev"))));
+    ui.line(&format!("Try it on a test panel: {}", ui.cmd(&format!("cd {id} && blx dev"))));
     ui.line(&ui.soft("Check its licence before you share your version of it."));
     Ok(json!({"id": id, "files": all.len(), "changed": changed, "todo": todo, "notes": notes, "refused": refused, "problem": state}))
 }

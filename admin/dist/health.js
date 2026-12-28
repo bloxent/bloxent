@@ -6,7 +6,7 @@ import { Box, Command, Dot } from './ui.js';
 import { ago, amount, has, list, nameOf, t } from './words.js';
 
 const tones = { good: 'good', care: 'care', bad: 'bad', wait: 'off' };
-const fixes = { queue_stands: 'sudo byp doctor --fix', files_shut: 'sudo byp doctor --fix', disk_little: null };
+const fixes = { queue_stands: 'sudo blx doctor --fix', files_shut: 'sudo blx doctor --fix', disk_little: null };
 
 function words(name, say, values) {
     const key = `h_${name}_${say}`;
@@ -36,7 +36,7 @@ export default function Health() {
         refetchInterval: ({ state }) => (state.data?.checks.some((one) => one.name === 'queue' && one.say === 'waits') ? 2000 : state.data?.works.length ? 5000 : false),
     });
     if (isPending) return h(Spinner, { centered: true });
-    if (error) return h('div', { className: 'byp-stack' }, h(Alert, { type: 'danger' }, httpErrorToHuman(error)), h(Command, { text: 'sudo byp doctor', about: t('healthDown') }));
+    if (error) return h('div', { className: 'byp-stack' }, h(Alert, { type: 'danger' }, httpErrorToHuman(error)), h(Command, { text: 'sudo blx doctor', about: t('healthDown') }));
     const worst = ['bad', 'care'].find((tone) => data.checks.some((one) => one.tone === tone)) ?? 'good';
 
     return h('div', { className: 'byp-stack' },

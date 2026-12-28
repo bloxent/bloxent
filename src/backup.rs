@@ -146,7 +146,7 @@ impl Backup {
     fn open(bytes: &[u8]) -> Result<Self, String> {
         // Unpacked to the end first: that also checks that nothing is missing or damaged.
         let mut all = Vec::new();
-        flate2::read::GzDecoder::new(bytes).read_to_end(&mut all).map_err(|_| "This is not a backup made with byp backup, or it is damaged. Try another copy of it.")?;
+        flate2::read::GzDecoder::new(bytes).read_to_end(&mut all).map_err(|_| "This is not a backup made with blx backup, or it is damaged. Try another copy of it.")?;
         let broken = |_| "The backup is damaged. Try another copy of it.".to_string();
         let mut top: BTreeMap<String, Vec<u8>> = BTreeMap::new();
         let mut files = BTreeMap::new();
@@ -173,10 +173,10 @@ impl Backup {
                 return Err(odd());
             }
         }
-        let mut take = |name: &str| top.remove(name).ok_or("This is not a complete backup made with byp backup. Try another copy of it.");
+        let mut take = |name: &str| top.remove(name).ok_or("This is not a complete backup made with blx backup. Try another copy of it.");
         let about: About = serde_json::from_slice(&take(ABOUT)?).map_err(|_| broken(std::io::ErrorKind::InvalidData.into()))?;
         if about.format != FORMAT {
-            return Err("This backup was made by a newer byp. Update byp first.".into());
+            return Err("This backup was made by a newer blx. Update blx first.".into());
         }
         let keys: Keys = serde_json::from_slice(&take(KEYS)?).map_err(|_| broken(std::io::ErrorKind::InvalidData.into()))?;
         let (env, sql) = (take(ENV)?, take(DATABASE)?);
@@ -223,10 +223,10 @@ fn packed(fill: impl FnOnce(&mut tar::Builder<flate2::write::GzEncoder<Vec<u8>>>
     fill(&mut tar).and_then(|()| tar.into_inner()).and_then(flate2::write::GzEncoder::finish).map_err(|e| format!("The backup could not be packed: {e}."))
 }
 
-/// `byteprint-backup-2026-12-22-185407.tar.gz`
+/// `bloxent-backup-2026-12-22-185407.tar.gz`
 fn file_name(time: u64) -> String {
     let digits = when(time).trim_end_matches(" UTC").replace(':', "").replace(' ', "-");
-    format!("byteprint-backup-{digits}{:02}.tar.gz", time % 60)
+    format!("bloxent-backup-{digits}{:02}.tar.gz", time % 60)
 }
 
 fn size(bytes: usize) -> String {
@@ -242,7 +242,7 @@ fn target(panel: &Panel, folder: &str) -> Result<PathBuf, String> {
     if let Place::Host(dir) = &panel.place
         && std::fs::canonicalize(dir).is_ok_and(|panel| full.starts_with(panel))
     {
-        return Err("This folder is part of the panel, so the backup could end up on the web. Choose another one, for example: byp backup /root".into());
+        return Err("This folder is part of the panel, so the backup could end up on the web. Choose another one, for example: blx backup /root".into());
     }
     Ok(wanted.into())
 }
@@ -265,7 +265,7 @@ pub fn create(panel: &Panel, store: &Store, ui: &mut Ui, folder: Option<&str>, o
     // Read back before anybody relies on it.
     Backup::open(&bytes)?;
     let path = folder.join(file_name(backup.about.time));
-    store::write_private(&path, &bytes).map_err(|e| format!("{} cannot be written: {e}. Choose another folder, or run byp with sudo.", path.display()))?;
+    store::write_private(&path, &bytes).map_err(|e| format!("{} cannot be written: {e}. Choose another folder, or run blx with sudo.", path.display()))?;
     ui.step(Dot::Good, "Database", &count(tables_in(&backup.sql).len(), "table"));
     ui.step(Dot::Good, "Keys", "APP_KEY and HASHIDS_SALT, with the panel's .env");
     ui.step(Dot::Good, "Extensions", &count(backup.extensions().len(), "extension"));
@@ -282,7 +282,7 @@ pub fn create(panel: &Panel, store: &Store, ui: &mut Ui, folder: Option<&str>, o
     ui.line("");
     ui.line(&ui.bold(&format!("{} ({})", path.display(), size(bytes.len()))));
     ui.line("It holds secrets: the panel's keys, passwords and everything about your users. Keep it on another machine, where only you can read it.");
-    ui.line(&format!("Bring it back: {}", ui.cmd(&format!("byp backup restore {}", path.display()))));
+    ui.line(&format!("Bring it back: {}", ui.cmd(&format!("blx backup restore {}", path.display()))));
     Ok(json!({"file": path.display().to_string(), "bytes": bytes.len(), "panel": backup.about.panel, "extensions": backup.extensions(), "uploads": backup.uploads(), "left_out": left_out}))
 }
 
@@ -321,7 +321,7 @@ fn bring_back(panel: &Panel, store: &mut Store, ui: &mut Ui, file: &str, half: O
     }
     let foreign = panel.foreign_files();
     if foreign > 0 {
-        return Err(format!("{} the panel may not write, so nothing was changed. Fix that first: byp doctor --fix", count(foreign, "file")));
+        return Err(format!("{} the panel may not write, so nothing was changed. Fix that first: blx doctor --fix", count(foreign, "file")));
     }
     // Keys set outside win over the file, so writing the file would change nothing.
     let fixed: Vec<&str> = secrets.fixed.iter().map(String::as_str).filter(|n| if *n == "APP_KEY" { backup.keys.app_key != secrets.keys.app_key } else { backup.keys.salt != secrets.keys.salt }).collect();
@@ -366,7 +366,7 @@ fn bring_back(panel: &Panel, store: &mut Store, ui: &mut Ui, file: &str, half: O
         agree(ui, "Replace APP_KEY and HASHIDS_SALT of this panel?", "--with-key", options.with_key)?;
     }
     if backup.about.half {
-        ui.line("byp made this copy while the panel's database may have been only half there. Users, servers or settings can be missing in it.");
+        ui.line("blx made this copy while the panel's database may have been only half there. Users, servers or settings can be missing in it.");
         agree(ui, "Use a copy that may hold half a database?", "--half", options.half)?;
     }
     agree(ui, "Overwrite this panel with the backup?", "--yes", options.yes)?;
@@ -376,7 +376,7 @@ fn bring_back(panel: &Panel, store: &mut Store, ui: &mut Ui, file: &str, half: O
     let look = look_at(panel, ui).ok();
     ui.busy("Making a fresh backup first");
     // After a restore that was cut off, what is there now is half of something. The panel from before it is the one to keep then.
-    // Unless the panel's note about it is gone: then another byp may have settled it, and what is there now may be whole and newer.
+    // Unless the panel's note about it is gone: then another blx may have settled it, and what is there now may be whole and newer.
     let was_half = half.is_some();
     let gone = half.as_ref().is_some_and(|h| h.gone).then(|| store.memory.loading.clone()).flatten();
     let earlier = half.and_then(|h| h.point_of_restore(store));
@@ -411,7 +411,7 @@ fn bring_back(panel: &Panel, store: &mut Store, ui: &mut Ui, file: &str, half: O
             return Err(format!("The panel does not run with that backup: {}. Try another one.", why.trim_end_matches('.')));
         }
         ui.busy("Going back");
-        safety.load(panel, store, other_keys, false).map_err(|e| format!("Going back failed too: {}. The panel as it was is in {kept}. Bring it back with byp backup restore {kept}", e.trim_end_matches('.')))?;
+        safety.load(panel, store, other_keys, false).map_err(|e| format!("Going back failed too: {}. The panel as it was is in {kept}. Bring it back with blx backup restore {kept}", e.trim_end_matches('.')))?;
         store.whole(panel)?;
         if gone.is_some() {
             // Nobody said yet that this one is whole.
@@ -429,7 +429,7 @@ fn bring_back(panel: &Panel, store: &mut Store, ui: &mut Ui, file: &str, half: O
     if other_keys {
         ui.step(Dot::Good, "Keys", "APP_KEY and HASHIDS_SALT are the ones of the backup");
     }
-    // What byp remembered belongs to the panel from before.
+    // What blx remembered belongs to the panel from before.
     let files = panel.files()?;
     store.memory.prints.retain(|id, print| files.get(id).is_some_and(|f| crate::package::content_hash(f) == *print));
     match &backup.about.origins {
@@ -444,7 +444,7 @@ fn bring_back(panel: &Panel, store: &mut Store, ui: &mut Ui, file: &str, half: O
     ui.step(Dot::Good, "Panel", "running");
     ui.line(&ui.bold(&format!("Your panel is back to {from}.")));
     if !poor {
-        ui.line(&format!("Changed your mind? {}", ui.cmd(&format!("byp backup restore {kept}{}", if doubtful { " --half" } else { "" }))));
+        ui.line(&format!("Changed your mind? {}", ui.cmd(&format!("blx backup restore {kept}{}", if doubtful { " --half" } else { "" }))));
     }
     Ok(json!({"changed": true, "backup": summary, "before": kept}))
 }
@@ -541,7 +541,7 @@ mod tests {
         assert!(Backup::open(&half.pack().unwrap()).is_err());
         let mut newer = sample();
         newer.about.format = 2;
-        assert!(Backup::open(&newer.pack().unwrap()).err().unwrap().contains("newer byp"));
+        assert!(Backup::open(&newer.pack().unwrap()).err().unwrap().contains("newer blx"));
     }
 
     #[test]
@@ -563,7 +563,7 @@ mod tests {
 
     #[test]
     fn small_things() {
-        assert_eq!(file_name(1_709_210_096), "byteprint-backup-2024-02-29-123456.tar.gz");
+        assert_eq!(file_name(1_709_210_096), "bloxent-backup-2024-02-29-123456.tar.gz");
         assert!(older("2.0.0", "2.1.0") && older("2.0.0-beta.1", "2.0.0") && !older("2.1.0", "2.0.0") && !older("canary", "2.0.0"));
     }
 }

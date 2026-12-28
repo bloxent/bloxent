@@ -1,4 +1,4 @@
-//! byp: build, install and manage extensions and themes for Pterodactyl v2.
+//! blx: build, install and manage extensions and themes for Pterodactyl v2.
 
 mod admin;
 mod backup;
@@ -15,6 +15,7 @@ mod lab;
 mod lists;
 mod menu;
 mod moving;
+mod names;
 mod needs;
 mod ops;
 mod package;
@@ -49,14 +50,14 @@ const HELP: &[(&str, &str)] = &[
     ("search [words]", "Look for extensions and themes in the extension list."),
     ("show <name>", "What a listed one does, its versions and links."),
     ("update [name]", "Update every extension, with a restore point first."),
-    ("undo [name or number]", "Go back to before the last change, or to a point of byp history."),
-    ("settle", "Say that a database byp left half there is whole again."),
+    ("undo [name or number]", "Go back to before the last change, or to a point of blx history."),
+    ("settle", "Say that a database blx left half there is whole again."),
     ("remove <name>", "Take it out."),
     ("query <name>", "Everything about one extension."),
     ("list", "What is installed, its version and state."),
     ("doctor", "Find the problem and the command that fixes it."),
     ("doctor --find", "Search for the extension that causes a problem."),
-    ("doctor --fix", "Repair what byp can repair by itself."),
+    ("doctor --fix", "Repair what blx can repair by itself."),
     ("backup [folder]", "Everything in one file: database, keys, extensions, uploads."),
     ("backup restore <file>", "Bring the panel back to that backup."),
     ("move", "Take a panel 1.x to 2.x on this machine, rehearsed on a copy first."),
@@ -68,9 +69,9 @@ const HELP: &[(&str, &str)] = &[
     ("ready <version>", "Which extensions work with that panel version."),
     ("history", "What was changed, and when."),
     ("info", "Your panel at a glance."),
-    ("self-update", "Get the newest byp."),
+    ("self-update", "Get the newest blx."),
     ("debug [lines]", "The last lines of the panel's own log."),
-    ("admin", "Give Byteprint its own section in the panel's admin area, the first time with the theme Roost."),
+    ("admin", "Give Bloxent its own section in the panel's admin area, the first time with the theme Roost."),
 ];
 
 const BUILD: &[(&str, &str)] = &[
@@ -85,9 +86,9 @@ const BUILD: &[(&str, &str)] = &[
     ("lab remove", "Take it away with everything in it. Asks first."),
     ("sdk [word]", "What @pterodactyl/sdk gives your code, with its types."),
     ("build [folder]", "Install it once, as it is now."),
-    ("dev [folder]", "Install it again after every save. Also: byp watch."),
+    ("dev [folder]", "Install it again after every save. Also: blx watch."),
     ("validate [file]", "Run the checks an install runs, without a panel."),
-    ("package [folder]", "Make the file you share. Also: byp export."),
+    ("package [folder]", "Make the file you share. Also: blx export."),
     ("make-list <folder>", "Write an extension list from a folder of packages."),
     ("completions <shell>", "Tab completion for bash, zsh or fish."),
 ];
@@ -95,22 +96,22 @@ const BUILD: &[(&str, &str)] = &[
 const FLAGS: &[(&str, &str)] = &[
     ("--dry-run", "Check only, change nothing."),
     ("--yes", "Agree to questions, for scripts."),
-    ("--wait", "Wait while another byp is changing the panel, 15 minutes at most."),
+    ("--wait", "Wait while another blx is changing the panel, 15 minutes at most."),
     ("--look", "With move: only look and say what is in the way."),
     ("--to <version>", "With move: the version of 2.x to go to."),
     ("--with-database", "With undo: also put the database back."),
     ("--allow-design", "Install although it repaints the panel."),
     ("--new-source", "Take an extension from another place than before. --yes does not cover that."),
-    ("--new-notes", "Go on without byp's notes about this panel when they cannot be read. The old file is kept."),
+    ("--new-notes", "Go on without blx's notes about this panel when they cannot be read. The old file is kept."),
     ("--with-key", "With backup restore: take over the keys of the backup."),
     ("--other-version", "With backup restore: use one of another panel version."),
-    ("--half", "With backup restore: use a copy byp made while the database may have been only half there."),
+    ("--half", "With backup restore: use a copy blx made while the database may have been only half there."),
     ("--cut-off", "With undo: go back over everything that was cut off half way."),
     ("--no-theme", "With admin, the first time: without the theme Roost."),
     ("--kit <name>", "With admin, the first time: only this kit, not everything."),
     ("--only-tool", "With admin, the first time: no extensions and no theme."),
     ("--panel <where>", "A folder, or docker:NAME."),
-    ("--lab", "Use the practice panel of byp lab."),
+    ("--lab", "Use the practice panel of blx lab."),
     ("--name <name>", "With lab and --lab: another practice panel beside the first."),
     ("--port <number>", "With lab: the port of its address, 58300 without a word."),
     ("--memory <size>", "With lab: what the panel may take at most, for example 2g."),
@@ -179,8 +180,9 @@ fn several(names: &[String], mut run: impl FnMut(&str) -> Result<serde_json::Val
 }
 
 fn main() -> ExitCode {
+    names::settle_in();
     let mut words: Vec<String> = Vec::new();
-    let mut options = Options { dry_run: false, yes: false, with_database: false, allow_design: false, new_source: false, own: false, with_key: false, other_version: false, half: false, no_theme: false, only_tool: false, kit: None, directory: std::env::var("BYP_DIRECTORY").ok() };
+    let mut options = Options { dry_run: false, yes: false, with_database: false, allow_design: false, new_source: false, own: false, with_key: false, other_version: false, half: false, no_theme: false, only_tool: false, kit: None, directory: crate::names::var("DIRECTORY").ok().map(|d| names::address(&d)) };
     if std::env::args().skip(1).any(|a| a == "--lab") || std::env::args().nth(1).is_some_and(|w| matches!(w.trim_start_matches('-'), "dev" | "watch" | "w" | "build" | "b" | "lab")) {
         store::building();
     }
@@ -190,11 +192,11 @@ fn main() -> ExitCode {
     let (mut look, mut to) = (false, None);
     let (mut all, mut json, mut no_color, mut help) = (false, false, false, false);
     let (mut lab, mut name, mut wish) = (false, None::<String>, lab::Wish::default());
-    let mut place = std::env::var("BYP_PANEL").ok();
-    let mut url = std::env::var("BYP_URL").ok();
+    let mut place = crate::names::var("PANEL").ok();
+    let mut url = crate::names::var("URL").ok();
     let mut problem = None;
     let mut given: Vec<String> = std::env::args().skip(1).collect();
-    // The way it is written for v1 works too: byp -install name, byp -b.
+    // The way it is written for v1 works too: blx -install name, blx -b.
     if let Some(first) = given.first_mut() {
         *first = SAME.iter().find(|(old, _)| old == first).map_or_else(|| first.clone(), |(_, new)| (*new).to_string());
     }
@@ -250,7 +252,7 @@ fn main() -> ExitCode {
                     _ => options.directory = value,
                 }
             }
-            f if f.starts_with('-') => problem = Some(format!("Unknown option {}. See byp help.", package::plain(f))),
+            f if f.starts_with('-') => problem = Some(format!("Unknown option {}. See blx help.", package::plain(f))),
             _ => words.push(arg),
         }
     }
@@ -275,35 +277,35 @@ fn main() -> ExitCode {
     let rest = words.get(1..).unwrap_or_default().to_vec();
     let one = |example: &str| match rest.as_slice() {
         [one] => Ok(one.clone()),
-        [] => Err(format!("Which one? For example: byp {command} {example}")),
+        [] => Err(format!("Which one? For example: blx {command} {example}")),
         _ => Err("One at a time, please.".to_string()),
     };
     // Mistakes in the command itself end with code 2, before anything is touched.
     let usage = problem.map(Err).unwrap_or_else(|| match command.as_str() {
         "help" | "version" => Ok(()),
-        "init" if options.dry_run => Err("byp init has no --dry-run. It writes files in this folder only.".into()),
+        "init" if options.dry_run => Err("blx init has no --dry-run. It writes files in this folder only.".into()),
         "init" if rest.len() < 2 => Ok(()),
         "init" => Err("One at a time, please.".into()),
         "convert" => one("my-extension.blueprint").map(|_| ()),
         "query" => one("player-manager").map(|_| ()),
         "completions" => one("bash").map(|_| ()),
         "debug" if rest.is_empty() || (rest.len() == 1 && rest[0].parse::<u16>().is_ok_and(|n| n > 0)) => Ok(()),
-        "debug" => Err("Say how many lines, for example: byp debug 100".into()),
+        "debug" => Err("Say how many lines, for example: blx debug 100".into()),
         "search" if kind.as_deref().is_none_or(|k| matches!(k, "theme" | "extension")) => Ok(()),
         "search" => Err("--type is theme or extension.".into()),
         "show" => one("player-manager").map(|_| ()),
         "make-list" if rest.len() < 2 => Ok(()),
         "make-list" => Err("One at a time, please.".into()),
-        "list" if rest.first().is_some_and(|w| w == "make") => Err("byp list shows what is installed. To write an extension list: byp make-list <folder>".into()),
-        "admin" if options.dry_run && !rest.is_empty() => Err("byp admin <folder> has no --dry-run. It writes one file into that folder only.".into()),
+        "list" if rest.first().is_some_and(|w| w == "make") => Err("blx list shows what is installed. To write an extension list: blx make-list <folder>".into()),
+        "admin" if options.dry_run && !rest.is_empty() => Err("blx admin <folder> has no --dry-run. It writes one file into that folder only.".into()),
         "admin" if rest.len() < 2 => Ok(()),
-        "admin" => Err("It is byp admin, or byp admin <folder> to write the page into a file for the upload of the panel.".into()),
+        "admin" => Err("It is blx admin, or blx admin <folder> to write the page into a file for the upload of the panel.".into()),
         "info" | "list" | "doctor" | "history" | "settle" | "self-update" if rest.is_empty() => Ok(()),
-        "info" | "list" | "doctor" | "history" | "settle" | "self-update" => Err(format!("byp {command} takes no name.")),
+        "info" | "list" | "doctor" | "history" | "settle" | "self-update" => Err(format!("blx {command} takes no name.")),
         "home" => Ok(()),
         "install" | "remove" if rest.len() > 1 => Ok(()),
-        "install" => one("my-extension.byp").map(|_| ()),
-        "create" | "package" | "take" if options.dry_run => Err(format!("byp {command} has no --dry-run. It writes files in this folder only.")),
+        "install" => one("my-extension.blx").map(|_| ()),
+        "create" | "package" | "take" if options.dry_run => Err(format!("blx {command} has no --dry-run. It writes files in this folder only.")),
         "create" => one("my-extension").map(|_| ()),
         "ready" => one("2.1.0").map(|_| ()),
         "take" => one("page.server.console").map(|_| ()),
@@ -313,21 +315,21 @@ fn main() -> ExitCode {
         "theme" => Err("One at a time, please.".into()),
         "kit" if rest.len() < 2 && rest.first().is_none_or(|w| w != "save") => Ok(()),
         "kit" if rest.len() == 2 && rest[0] == "save" => Ok(()),
-        "kit" => Err("For example: byp kit starter, or byp kit save my-setup.json".into()),
+        "kit" => Err("For example: blx kit starter, or blx kit save my-setup.json".into()),
         "backup" if rest.len() < 2 && rest.first().is_none_or(|w| w != "restore") => Ok(()),
         "backup" if rest.len() == 2 && rest[0] == "restore" => Ok(()),
-        "backup" if rest == ["restore"] => Err("Which file? For example: byp backup restore byteprint-backup-2026-12-22-185407.tar.gz".into()),
-        "backup" => Err("For example: byp backup /root, or byp backup restore <file>".into()),
+        "backup" if rest == ["restore"] => Err("Which file? For example: blx backup restore bloxent-backup-2026-12-22-185407.tar.gz".into()),
+        "backup" => Err("For example: blx backup /root, or blx backup restore <file>".into()),
         "on" | "off" if all && rest.is_empty() => Ok(()),
         "on" | "off" | "remove" => one("player-manager").map(|_| ()),
         "move" if rest.is_empty() || (rest.len() == 1 && matches!(rest[0].as_str(), "back" | "away")) => Ok(()),
-        "move" => Err("It is byp move, byp move back or byp move away.".into()),
-        _ if look || to.is_some() => Err("--look and --to belong to byp move.".into()),
+        "move" => Err("It is blx move, blx move back or blx move away.".into()),
+        _ if look || to.is_some() => Err("--look and --to belong to blx move.".into()),
         "undo" if cut_off && !rest.is_empty() => Err("Either one point, or --cut-off for everything that was cut off.".into()),
         "undo" if rest.len() < 2 => Ok(()),
         "undo" => Err("One at a time, please.".into()),
         "update" => Ok(()),
-        _ => Err(format!("Unknown command {}. See byp help.", package::plain(&command))),
+        _ => Err(format!("Unknown command {}. See blx help.", package::plain(&command))),
     });
     if let Err(error) = usage {
         ui.finish(&command, &Err(error));
@@ -349,9 +351,9 @@ fn main() -> ExitCode {
         let names = names.join(" ");
         let flags = FLAGS.iter().filter_map(|(what, _)| what.split_whitespace().next()).collect::<Vec<_>>().join(" ");
         match rest[0].as_str() {
-            "bash" => println!("_byp() {{\n  local at=\"${{COMP_WORDS[COMP_CWORD]}}\"\n  if [ \"$COMP_CWORD\" = 1 ]; then COMPREPLY=($(compgen -W \"{names}\" -- \"$at\"));\n  elif [ \"${{at#--}}\" != \"$at\" ]; then COMPREPLY=($(compgen -W \"{flags}\" -- \"$at\"));\n  else COMPREPLY=($(compgen -f -- \"$at\")); fi\n}}\ncomplete -o filenames -F _byp byp"),
-            "zsh" => println!("_byp() {{\n  if (( CURRENT == 2 )); then compadd -- {names}\n  elif [[ $words[CURRENT] == --* ]]; then compadd -- {flags}\n  else _files; fi\n}}\ncompdef _byp byp"),
-            "fish" => println!("complete -c byp -n __fish_use_subcommand -f -a '{names}'\n{}", FLAGS.iter().filter_map(|(what, text)| Some(format!("complete -c byp -l {} -d '{}'", what.split_whitespace().next()?.trim_start_matches('-'), text.replace('\'', "\\'")))).collect::<Vec<_>>().join("\n")),
+            "bash" => println!("_byp() {{\n  local at=\"${{COMP_WORDS[COMP_CWORD]}}\"\n  if [ \"$COMP_CWORD\" = 1 ]; then COMPREPLY=($(compgen -W \"{names}\" -- \"$at\"));\n  elif [ \"${{at#--}}\" != \"$at\" ]; then COMPREPLY=($(compgen -W \"{flags}\" -- \"$at\"));\n  else COMPREPLY=($(compgen -f -- \"$at\")); fi\n}}\ncomplete -o filenames -F _byp blx"),
+            "zsh" => println!("_byp() {{\n  if (( CURRENT == 2 )); then compadd -- {names}\n  elif [[ $words[CURRENT] == --* ]]; then compadd -- {flags}\n  else _files; fi\n}}\ncompdef _byp blx"),
+            "fish" => println!("complete -c blx -n __fish_use_subcommand -f -a '{names}'\n{}", FLAGS.iter().filter_map(|(what, text)| Some(format!("complete -c blx -l {} -d '{}'", what.split_whitespace().next()?.trim_start_matches('-'), text.replace('\'', "\\'")))).collect::<Vec<_>>().join("\n")),
             _ => {
                 ui.finish(&command, &Err("Choose bash, zsh or fish.".into()));
                 return ExitCode::from(2);
@@ -365,15 +367,15 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if command == "help" {
-        ui.line(&format!("{} {}", ui.bold("Byteprint"), ui.soft("by Zrzur. Build, install and manage extensions and themes for Pterodactyl v2.")));
+        ui.line(&format!("{} {}", ui.bold("Bloxent"), ui.soft("by Zrzur. Build, install and manage extensions and themes for Pterodactyl v2.")));
         ui.line("");
         for (what, text) in HELP {
-            ui.line(&format!("  {} {}", ui.cmd(&format!("byp {what:<21}")), ui.soft(text)));
+            ui.line(&format!("  {} {}", ui.cmd(&format!("blx {what:<21}")), ui.soft(text)));
         }
         ui.line("");
         ui.line(&ui.bold("Building extensions and themes"));
         for (what, text) in BUILD {
-            ui.line(&format!("  {} {}", ui.cmd(&format!("byp {what:<21}")), ui.soft(text)));
+            ui.line(&format!("  {} {}", ui.cmd(&format!("blx {what:<21}")), ui.soft(text)));
         }
         ui.line("");
         for (what, text) in FLAGS {
@@ -382,7 +384,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if command == "version" {
-        println!("byp {}", env!("CARGO_PKG_VERSION"));
+        println!("{} {}", names::me(), env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
     let here = rest.first().map_or(".", String::as_str);
@@ -401,7 +403,7 @@ fn main() -> ExitCode {
     let place = place.or(config.panel.clone());
     options.directory = options.directory.take().or(config.directory.clone());
     options.own = command == "dev";
-    still::doing(&format!("byp {command}"));
+    still::doing(&format!("blx {command}"));
     let result = match command.as_str() {
         "validate" => dev::validate(&mut ui, here),
         "init" => dev::init(&mut ui, rest.first().map(String::as_str), template.as_deref(), ci),
@@ -421,6 +423,10 @@ fn main() -> ExitCode {
         "self-update" => renew::run(&mut ui, &config, &options),
         _ => open(place, url, &ui, &mut config).and_then(|panel| {
             standin::may(&command, command == "doctor" && !fix)?;
+            // The page of Bloxent goes by the name of today, and is byteprint in the panel. Undo asks the restore points too.
+            let known = |id: &str| panel.state().is_ok_and(|s| s.extensions.contains_key(id) || s.invalid.contains_key(id));
+            let rest: Vec<String> = if matches!(command.as_str(), "query" | "install" | "remove" | "update" | "on" | "off") { rest.iter().map(|typed| names::id(typed, known)).collect() } else { rest.clone() };
+            let here = rest.first().map_or(".", String::as_str);
             // These only look, but what they see may be half a database.
             if (matches!(command.as_str(), "query" | "debug" | "ready") || (command == "kit" && rest.len() == 2) || (command == "theme" && rest.is_empty())) && let Ok(store) = Store::open(&panel, false) {
                 ops::mention_half(&panel, &store, &mut ui);
@@ -461,14 +467,19 @@ fn main() -> ExitCode {
                     "backup" => backup::create(&panel, &store, &mut ui, rest.first().map(String::as_str), &options),
                     "history" => ops::history(&panel, &store, &ui),
                     "admin" => admin::run(&panel, &mut store, &mut ui, &options),
-                    "install" => several(&rest, |what| ops::install(&panel, &mut store, &mut ui, what, &options)),
+                    "install" => several(&rest, |what| if what == admin::ID { admin::page(&panel, &mut store, &mut ui, &options) } else { ops::install(&panel, &mut store, &mut ui, what, &options) }),
                     "theme" => ops::theme(&panel, &mut store, &mut ui, here, &options),
                     "kit" => ops::kit(&panel, &mut store, &mut ui, here, &options),
+                    // By its name: it comes with this program too, never from the list.
+                    "update" if rest.iter().all(|id| id == admin::ID) && !rest.is_empty() && admin::older(&panel) => {
+                        let done = admin::page(&panel, &mut store, &mut ui, &options)?;
+                        Ok(if options.dry_run { serde_json::json!({"available": [{"id": admin::ID, "to": done["version"]}], "new": [], "withdrawn": []}) } else { serde_json::json!({"updated": [admin::ID], "withdrawn": []}) })
+                    }
                     "update" => {
                         let done = ops::update(&panel, &mut store, &mut ui, &rest, &options);
-                        // Byteprint's own section comes with this program, not from the list.
-                        if done.is_ok() && rest.is_empty() && !options.dry_run && admin::older(&panel) && let Err(why) = admin::run(&panel, &mut store, &mut ui, &options) {
-                            ui.step(ui::Dot::Care, "Byteprint", &format!("its own section stayed as it was: {why}"));
+                        // Bloxent's own section comes with this program, not from the list.
+                        if done.is_ok() && (rest.is_empty() || rest.iter().any(|id| id == admin::ID)) && !options.dry_run && admin::older(&panel) && let Err(why) = admin::run(&panel, &mut store, &mut ui, &options) {
+                            ui.step(ui::Dot::Care, "Bloxent", &format!("its own section stayed as it was: {why}"));
                         }
                         done
                     }

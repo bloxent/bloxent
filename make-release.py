@@ -1,4 +1,4 @@
-"""Fills release/ with everything the install line downloads. Usage: python make-release.py <byp>   (after build-linux.sh)"""
+"""Fills release/ with everything the install line downloads. Usage: python make-release.py <blx>   (after build-linux.sh)"""
 import json
 import pathlib
 import shutil
@@ -17,12 +17,12 @@ for folder in sorted(p.parent for p in (ROOT / "extensions").glob("*/extension.j
         sys.exit(f"{folder.name}: {answer['error']}")
     entry = answer["data"]
     shutil.move(folder / entry["file"], OUT / entry["file"])
-    (folder / entry["file"].replace(".byp", ".pteroext")).unlink()
+    (folder / entry["file"].replace(".blx", ".pteroext")).unlink()
     entries.append(entry)
 (OUT / "list.json").write_text(json.dumps({"format": 1, "extensions": entries, "kits": KITS}, indent=2) + "\n", encoding="utf-8", newline="\n")
-# The page Byteprint as a file, for whoever uploads it in the panel instead of using the install line.
+# The page Bloxent as a file, for whoever uploads it in the panel instead of using the install line.
 subprocess.run([sys.argv[1], "admin", str(OUT)], check=True, stdout=subprocess.DEVNULL)
-# The same public key byp carries itself. Empty as long as releases are not signed.
+# The same public key blx carries itself. Empty as long as releases are not signed.
 key = "".join(l.strip() for l in (ROOT / "release-key.pub").read_text(encoding="utf-8").splitlines() if not l.startswith("-----"))
 install = (ROOT / "install.sh").read_text(encoding="utf-8")
 assert install.count("\nkey=''\n") == 1

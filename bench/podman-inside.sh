@@ -13,17 +13,17 @@ run --name shop-front -v var:/app/var -v ext:/app/extensions -v assets:/app/publ
 up() { [ "$(podman exec shop-front curl -s http://127.0.0.1/ | wc -c)" -gt 500 ]; }
 for _ in $(seq 60); do up && break; sleep 3; done
 podman exec shop-front php artisan migrate --seed --force >/tmp/out 2>&1; up; ok $? "bench: it answers"
-cp /srv/release/byp-linux-x86_64 /usr/local/bin/byp; chmod 755 /usr/local/bin/byp
+cp /srv/release/blx-linux-x86_64 /usr/local/bin/blx; chmod 755 /usr/local/bin/blx
 step() { local words=$1; shift; "$@" >/tmp/out 2>&1 && up; ok $? "$words"; }
-step "the panel is found by itself" byp info
-step "doctor" byp doctor
-step "install one with a table" byp install /tmp/ext/notes.byp --yes
-step "install" byp install /tmp/ext/good.byp --yes
-step "update" byp install /tmp/ext/good-1.1.0.byp --yes
-byp install /tmp/ext/kills.byp --yes >/tmp/out 2>&1; [ $? = 1 ] && grep -q "as it was" /tmp/out && up; ok $? "one that kills the panel goes back"
-step "undo the update" byp undo good --yes
-step "backup" byp backup
-step "remove" byp remove good --yes
-step "remove the other" byp remove notes --yes
+step "the panel is found by itself" blx info
+step "doctor" blx doctor
+step "install one with a table" blx install /tmp/ext/notes.blx --yes
+step "install" blx install /tmp/ext/good.blx --yes
+step "update" blx install /tmp/ext/good-1.1.0.blx --yes
+blx install /tmp/ext/kills.blx --yes >/tmp/out 2>&1; [ $? = 1 ] && grep -q "as it was" /tmp/out && up; ok $? "one that kills the panel goes back"
+step "undo the update" blx undo good --yes
+step "backup" blx backup
+step "remove" blx remove good --yes
+step "remove the other" blx remove notes --yes
 [ -z "$(podman exec shop-front sh -c 'ls /app/extensions; ls -d /app/extensions/.previous-* 2>/dev/null')" ]; ok $? "nothing left"
 exit $bad

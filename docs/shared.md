@@ -4,16 +4,16 @@ A backup, a move of folders, an update of a game: work that takes a while should
 to know how far it is. Another extension must not change the same files at the same time.
 
 There is one way for both. It has three events of Laravel and needs nothing but the panel: an extension that uses it also runs on a panel
-without Byteprint. Then the extensions still ask each other, and only the overview under Admin, Byteprint, Health is missing.
+without Bloxent. Then the extensions still ask each other, and only the overview under Admin, Bloxent, Health is missing.
 
 ## With conf.yml
 
-`$byteprint` does all of it.
+`$bloxent` does all of it.
 
 ```php
-$job = $byteprint->job('Clean the world', $server, $request->user(), cancel: true);
+$job = $bloxent->job('Clean the world', $server, $request->user(), cancel: true);
 if ($job === null) {
-    $who = $byteprint->working($server)[0]['title'] ?? 'Something else';
+    $who = $bloxent->working($server)[0]['title'] ?? 'Something else';
     abort(409, "$who is at work on this server.");
 }
 CleanWorld::dispatch($job->id());
@@ -24,9 +24,9 @@ return response()->json(['job' => $job->id()], 202);
 And in the queued job:
 
 ```php
-public function handle(Library $byteprint): void
+public function handle(Library $bloxent): void
 {
-    $job = $byteprint->findJob($this->id);
+    $job = $bloxent->findJob($this->id);
     if ($job === null) {
         return;
     }
@@ -63,7 +63,7 @@ Whoever starts it, the owner of the server and administrators may stop it.
 
 ## With your own code
 
-These are the three events. They stay as they are; new things only ever come as new keys, so leave out what you do not know.
+These are the three events. Their names are from when Bloxent was called Byteprint, and extensions of that time use them too. They stay as they are; new things only ever come as new keys, so leave out what you do not know.
 
 ### byteprint.working
 
@@ -85,7 +85,7 @@ Event::listen('byteprint.working', function (Server $server, string $asker): arr
 | `title` | A few words for people. They may be shown to everybody who may see the server, so no names of files or persons |
 | `since` | A Unix time or `null` |
 | `job` | Your own name for it or `null` |
-| `from` | Only for Byteprint, which answers for the panel itself and for older extensions. What an extension says about itself counts more |
+| `from` | Only for Bloxent, which answers for the panel itself and for older extensions. What an extension says about itself counts more |
 
 Asking is `Event::dispatch('byteprint.working', [$server, 'my-extension'])`. It gives a list with the answer of each listener; put them together. An empty
 one means that nobody works there. Answer quickly and from your own database: do not ask Wings.
@@ -119,10 +119,10 @@ Event::dispatch('byteprint.job', [[
 ### byteprint.cancel
 
 Asks to stop a job. The payload is `[string $extension, string $job, User $user]`. Answer `null` when it is not yours, `false` when this person may not, and
-`true` when you will stop it. **Check the right yourself**: Byteprint only checked that this person may see the server.
+`true` when you will stop it. **Check the right yourself**: Bloxent only checked that this person may see the server.
 
 ## The address for pages
 
-With Byteprint on the panel, `GET /api/client/servers/{server}/extensions/byteprint/working` answers everybody who may see that server with
+With Bloxent on the panel, `GET /api/client/servers/{server}/extensions/byteprint/working` answers everybody who may see that server with
 `{"working": [{"extension", "title", "since", "job", "progress", "text", "cancel"}]}`, and `POST …/working/{extension}/{job}/cancel` asks to stop one.
-Without Byteprint both are 404, so your page treats that as "nobody".
+Without Bloxent both are 404, so your page treats that as "nobody".

@@ -1,5 +1,6 @@
 //! Everything the terminal shows.
 
+use crate::names::shown;
 use crate::print;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -54,6 +55,7 @@ impl Ui {
 
     /// Shows that something is going on until the next line is written.
     pub fn busy(&self, text: &str) {
+        let text = &*shown(text);
         crate::still::doing(text);
         self.quiet();
         if self.json || !self.color {
@@ -84,9 +86,14 @@ impl Ui {
     }
 
     pub fn line(&self, text: &str) {
+        self.raw(&shown(text));
+    }
+
+    /// Words of somebody else, exactly as they are.
+    pub fn raw(&self, text: &str) {
         self.quiet();
         if !self.json {
-            // A closed pipe (`byp list | head`) is not an error worth a crash.
+            // A closed pipe (`blx list | head`) is not an error worth a crash.
             let _ = writeln!(std::io::stdout(), "{text}");
         }
     }
@@ -174,7 +181,7 @@ impl Ui {
         if !self.can_ask() {
             return false;
         }
-        print!("{question} {} ", self.soft("[y/N]"));
+        print!("{} {} ", shown(question), self.soft("[y/N]"));
         let _ = std::io::stdout().flush();
         let mut answer = String::new();
         crate::still::asking();
@@ -193,7 +200,7 @@ impl Ui {
             }
             println!("{out}");
         } else if let Err(error) = result {
-            eprintln!("{} {error}", self.dot(&Dot::Bad));
+            eprintln!("{} {}", self.dot(&Dot::Bad), shown(error));
         }
     }
 }

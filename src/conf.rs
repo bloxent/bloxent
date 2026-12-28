@@ -1,5 +1,5 @@
 //! Extensions written as conf.yml, Components.yml and Console.yml, turned into what the v2 panel loads.
-//! The finished extension is made in .byteprint, next to the sources, and is never edited by hand.
+//! The finished extension is made in .bloxent, next to the sources, and is never edited by hand.
 
 use crate::bare;
 use crate::directory::link;
@@ -11,7 +11,16 @@ use serde_yaml_ng::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub const MADE: &str = ".byteprint";
+/// Where the finished extension is made: today's name, and the one from before 0.7.
+pub const MADE: [&str; 2] = [".bloxent", ".byteprint"];
+
+/// The one this project uses. Whoever began with the old one has it in .gitignore and tsconfig.json too, so it stays, also in a fresh copy.
+pub fn made(folder: &Path) -> &'static str {
+    let [new, old] = MADE;
+    let names = |file: &str, what: &str| std::fs::read_to_string(folder.join(file)).is_ok_and(|text| text.contains(what));
+    let begun = || [".gitignore", "tsconfig.json"].iter().any(|file| names(file, old)) && !names(".gitignore", new);
+    if folder.join(old).symlink_metadata().is_ok() || (folder.join(new).symlink_metadata().is_err() && begun()) { old } else { new }
+}
 
 macro_rules! runtime {
     ($($to:literal => $from:literal),* $(,)?) => { &[$(($to, include_str!(concat!("../runtime/", $from)))),*] };
@@ -146,16 +155,16 @@ const WORDS: &[(&str, &str)] = &[
 
 /// Flags of v1 that mean nothing here, and what does their job.
 const FLAGS: &[(&str, &str)] = &[
-    ("forceLegacyPlaceholders", "byp convert has already written ^#name#^ and __name__ as {name}. Take the flag out"),
+    ("forceLegacyPlaceholders", "blx convert has already written ^#name#^ and __name__ as {name}. Take the flag out"),
     ("developerIgnoreInstallScript", "install.sh never runs here. Take the flag out"),
-    ("developerEscalateInstallScript", "install.sh never runs here, and nothing runs as root. What to do instead is in https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md"),
-    ("developerEscalateExportScript", "export.sh does not run. Do what it did before you run byp package"),
+    ("developerEscalateInstallScript", "install.sh never runs here, and nothing runs as root. What to do instead is in https://github.com/bloxent/bloxent/blob/main/docs/recipes.md"),
+    ("developerEscalateExportScript", "export.sh does not run. Do what it did before you run blx package"),
     ("developerIgnoreRebuild", "the panel is never rebuilt, only your own components. Take the flag out"),
     ("developerKeepApplicationCache", "the panel looks after its own caches. Take the flag out"),
-    ("developerForceMigrate", "byp dev runs new migrations by itself. Take the flag out"),
-    ("hasInstallScript", "install.sh does not run. What to do instead is in https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md"),
-    ("hasRemovalScript", "remove.sh does not run. A command with When: \"remove\" does its job, see https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md"),
-    ("hasExportScript", "export.sh does not run. Do what it did before you run byp package"),
+    ("developerForceMigrate", "blx dev runs new migrations by itself. Take the flag out"),
+    ("hasInstallScript", "install.sh does not run. What to do instead is in https://github.com/bloxent/bloxent/blob/main/docs/recipes.md"),
+    ("hasRemovalScript", "remove.sh does not run. A command with When: \"remove\" does its job, see https://github.com/bloxent/bloxent/blob/main/docs/recipes.md"),
+    ("hasExportScript", "export.sh does not run. Do what it did before you run blx package"),
 ];
 
 /// Every setting conf.yml knows. Anything else is a typing mistake.
@@ -519,7 +528,7 @@ impl Names {
         for piece in said.split_inclusive(ends) {
             let (word, end) = piece.char_indices().next_back().filter(|(_, c)| ends(*c)).map_or((piece, ""), |(at, _)| piece.split_at(at));
             let plain = word.replace('\\', "/");
-            let short = plain.rsplit_once(&format!("{MADE}/")).map_or(plain.as_str(), |(_, rest)| rest);
+            let short = MADE.iter().find_map(|made| plain.rsplit_once(&format!("{made}/"))).map_or(plain.as_str(), |(_, rest)| rest);
             let short = short.strip_prefix("/work/").or_else(|| short.strip_prefix("./")).unwrap_or(short);
             // Page.tsx:5:10 has its place behind the name.
             let (path, place) = short.split_once(':').map_or((short, ""), |(path, _)| short.split_at(path.len()));
@@ -534,6 +543,13 @@ impl Names {
         }
         out
     }
+}
+
+/// Each class of the runtime is there as Bloxent\Runtime too. The alias is made where the class is, so nobody ever meets one without the other:
+/// PHP asks for no file when it compares types. The real name stays the old one, because it is written in queues and in what is built already.
+fn also_bloxent(path: &str, code: &str) -> String {
+    let class = path.strip_prefix("byteprint/").and_then(|file| file.strip_suffix(".php")).filter(|name| !name.contains('/'));
+    class.map_or_else(|| code.to_string(), |class| format!("{code}\n\\class_alias({class}::class, 'Bloxent\\Runtime\\__NS__\\{class}');\n"))
 }
 
 fn php(value: &Json) -> String {
@@ -647,7 +663,7 @@ fn components(folder: &Path, words: &Words) -> Result<Components, String> {
     for (area, name) in found {
         let short = area.replace("Dashboard.Global.", "Dashboard.").replace("Dashboard.Serverlist.", "Dashboard.");
         let Some((_, to)) = AREAS.iter().find(|(a, _)| *a == short) else {
-            return Err(format!("Components.yml has an unknown place: {}. For the places of v2 write them under Places, see byp parts places.", package::plain(&area)));
+            return Err(format!("Components.yml has an unknown place: {}. For the places of v2 write them under Places, see blx parts places.", package::plain(&area)));
         };
         let name = component(folder, &name)?;
         made.places.extend(to.iter().map(|place| ((*place).to_string(), name.clone())));
@@ -655,7 +671,7 @@ fn components(folder: &Path, words: &Words) -> Result<Components, String> {
     for (place, names) in places.as_ref().and_then(Value::as_mapping).into_iter().flatten() {
         let place = text(place).unwrap_or_default();
         if !known.contains(&place) {
-            return Err(format!("There is no place called {}. All of them: byp parts places", package::plain(&place)));
+            return Err(format!("There is no place called {}. All of them: blx parts places", package::plain(&place)));
         }
         let mut names_found = Vec::new();
         walk(names, &place, &mut names_found);
@@ -725,7 +741,7 @@ fn languages(folder: &Path, conf: &Conf, files: &mut Files) -> Result<Vec<String
         for language in names {
             for (file, words) in [("ui", Some(Json::Object(words.clone()))), ("settings", settings.clone())] {
                 if let Some(words) = words {
-                    files.insert(format!("resources/lang/{language}/{file}.php"), format!("<?php\n\n// Made by Byteprint from {place}/{name}. Change that one, not this file.\nreturn {};\n", php(&words)).into_bytes());
+                    files.insert(format!("resources/lang/{language}/{file}.php"), format!("<?php\n\n// Made by Bloxent from {place}/{name}. Change that one, not this file.\nreturn {};\n", php(&words)).into_bytes());
                 }
             }
         }
@@ -791,10 +807,12 @@ fn commands(folder: &Path, id: &str, words: &Words, files: &mut Files) -> Result
         let class = format!("Command{}", made.len() + 1);
         let sign = sign.strip_prefix(&format!("{id}:")).unwrap_or(&sign).to_string();
         let (name, about) = (format!("{id}:{sign}"), get("Description").unwrap_or_default());
-        files.insert(format!("byteprint/{class}.php"), format!(
+        let place = format!("byteprint/{class}.php");
+        let code = format!(
             "<?php\n\nnamespace Byteprint\\Runtime\\{};\n\nfinal class {class} extends ScriptCommand\n{{\n    protected const string SCRIPT = {};\n\n    protected $signature = {};\n\n    protected $description = {};\n}}\n",
             words.space, php(&path.trim_start_matches("./").into()), php(&name.clone().into()), php(&about.into())
-        ).into_bytes());
+        );
+        files.insert(place.clone(), words.own(&also_bloxent(&place, &code)).into_bytes());
         // The first word is the command, the others say what may follow it.
         made.push(json!({"class": format!("Byteprint\\Runtime\\{}\\{class}", words.space), "name": name.split_whitespace().next(), "cron": cron, "removing": removing}));
     }
@@ -802,19 +820,19 @@ fn commands(folder: &Path, id: &str, words: &Words, files: &mut Files) -> Result
 }
 
 impl Made {
-    /// `develop` is true while byp dev and byp build put it on a test panel.
+    /// `develop` is true while blx dev and blx build put it on a test panel.
     pub fn from(folder: &Path, develop: bool) -> Result<Self, String> {
         let conf = Conf::read(folder)?;
         let need = |key: &str| conf.get(key).ok_or_else(|| format!("conf.yml needs {key}."));
         if let Some(wrong) = conf.unknown().first() {
-            return Err(format!("conf.yml has something this byp does not know: {}. Look for a slip in byp help conf. If it was made with a newer byp: byp self-update", package::plain(wrong)));
+            return Err(format!("conf.yml has something this blx does not know: {}. Look for a slip in blx help conf. If it was made with a newer blx: blx self-update", package::plain(wrong)));
         }
         let (id, name) = (need("info.identifier")?, need("info.name")?);
         if !package::valid_id(&id) {
             return Err(format!("info.identifier {} is not allowed. Use small letters, digits and hyphens, and start with a letter.", package::plain(&id)));
         }
-        if id == crate::admin::ID {
-            return Err(format!("The name {id} belongs to Byteprint itself. Choose another info.identifier in conf.yml."));
+        if crate::names::is_page(&id) {
+            return Err(format!("The name \"{id}\" belongs to Bloxent itself. Choose another info.identifier in conf.yml."));
         }
         let number = version(&need("info.version")?);
         let mut warnings = Vec::new();
@@ -872,7 +890,7 @@ impl Made {
         }
         let scripts: Vec<&str> = ["install.sh", "update.sh", "remove.sh"].into_iter().filter(|s| files.contains_key(&format!("private/{s}"))).collect();
         if !scripts.is_empty() {
-            warnings.push(format!("{} will not run. On v2 nothing may change the panel's files; what to do instead is in https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md.", scripts.join(", ")));
+            warnings.push(format!("{} will not run. On v2 nothing may change the panel's files; what to do instead is in https://github.com/bloxent/bloxent/blob/main/docs/recipes.md.", scripts.join(", ")));
         }
 
         warnings.extend(languages(folder, &conf, &mut files)?);
@@ -906,9 +924,9 @@ impl Made {
         }
         let permissions: serde_json::Map<String, Json> = conf.all.get("permissions").and_then(Value::as_mapping).into_iter().flatten().filter_map(|(k, v)| Some((text(k)?, text(v)?.into()))).collect();
         let facts = json!({"name": name, "controller": class, "settings": settings, "permissions": permissions, "commands": commands});
-        files.insert("byteprint/conf.php".into(), format!("<?php\n\n// Made by Byteprint from conf.yml. Change conf.yml, not this file.\nreturn {};\n", php(&facts)).into_bytes());
+        files.insert("byteprint/conf.php".into(), format!("<?php\n\n// Made by Bloxent from conf.yml. Change conf.yml, not this file.\nreturn {};\n", php(&facts)).into_bytes());
         for (path, code) in PHP {
-            files.insert((*path).into(), words.own(code).into_bytes());
+            files.insert((*path).into(), words.own(&also_bloxent(path, code)).into_bytes());
         }
 
         let parts = match conf.get("dashboard.components") {
@@ -935,7 +953,7 @@ impl Made {
             "id": id, "name": name, "version": number, "description": conf.get("info.description").unwrap_or_default(), "author": conf.get("info.author").unwrap_or_default(),
             "requires": {"panel": "^2.0", "sdk": "^2.0", "php": "^8.3"}, "icon": icon,
             "provider": format!("Byteprint\\Runtime\\{}\\Provider", words.space),
-            "autoload": {format!("Byteprint\\Runtime\\{}\\", words.space): "byteprint/"},
+            "autoload": {format!("Byteprint\\Runtime\\{}\\", words.space): "byteprint/", format!("Bloxent\\Runtime\\{}\\", words.space): "byteprint/"},
         });
         if files.keys().any(|k| k.starts_with("app/")) {
             manifest["autoload"][format!("Byteprint\\Extensions\\{}\\", words.space)] = "app/".into();
@@ -993,7 +1011,7 @@ impl Made {
 
     /// Writes what changed and takes away what is no longer there. The build tools stay.
     pub fn write(&self, folder: &Path) -> Result<PathBuf, String> {
-        let made = folder.join(MADE);
+        let made = folder.join(made(folder));
         let built = self.files.contains_key("vite.config.mjs");
         let mut there = Files::new();
         // Somebody else's project may bring a link here; writing and tidying up would then happen outside of it.
@@ -1046,7 +1064,7 @@ fn build_files(files: &mut Files, words: &Words, conf: &Conf, from: &Path, parts
             _ => { files.insert(format!("src/components/{path}"), words.fill(&path, &bytes)?); }
         }
     }
-    let mut index = String::from("// Made by Byteprint from Components.yml. Change that file, not this one.\nimport './compat/styles.css';\nimport { createElement } from 'react';\nimport { definePterodactylExtension } from '@pterodactyl/sdk';\nimport { start, visible } from './byteprint/runtime.js';\n");
+    let mut index = String::from("// Made by Bloxent from Components.yml. Change that file, not this one.\nimport './compat/styles.css';\nimport { createElement } from 'react';\nimport { definePterodactylExtension } from '@pterodactyl/sdk';\nimport { start, visible } from './byteprint/runtime.js';\n");
     let mut names: Vec<&String> = parts.places.iter().map(|(_, c)| c).collect();
     names.sort();
     names.dedup();
@@ -1194,6 +1212,39 @@ mod tests {
     }
 
     #[test]
+    fn a_project_keeps_the_folder_it_began_with() {
+        let top = std::env::temp_dir().join(format!("blx-made-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        let project = |name: &str, files: &[(&str, &str)]| {
+            let at = top.join(name);
+            std::fs::create_dir_all(&at).unwrap();
+            files.iter().for_each(|(file, text)| std::fs::write(at.join(file), text).unwrap());
+            at
+        };
+        let new = project("new", &[(".gitignore", ".bloxent\n")]);
+        assert_eq!([made(&new), made(&project("bare", &[])), made(&top.join("nowhere"))], [".bloxent"; 3]);
+        // A fresh copy from git has no such folder yet.
+        assert_eq!(made(&project("copy", &[(".gitignore", ".byteprint\n*.byp\n")])), ".byteprint");
+        assert_eq!(made(&project("editor", &[("tsconfig.json", "{\"extends\": \"./.byteprint/tsconfig.editor.json\"}")])), ".byteprint");
+        assert_eq!(made(&project("changed", &[(".gitignore", ".byteprint\n.bloxent\n")])), ".bloxent");
+        std::fs::create_dir(new.join(".byteprint")).unwrap();
+        assert_eq!(made(&new), ".byteprint");
+        std::fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn a_class_of_the_runtime_has_both_names() {
+        let code = also_bloxent("byteprint/Library.php", "<?php\n\nnamespace Byteprint\\Runtime\\__NS__;\n\nclass Library {}\n");
+        assert!(code.ends_with("\n\\class_alias(Library::class, 'Bloxent\\Runtime\\__NS__\\Library');\n"), "{code}");
+        assert_eq!(also_bloxent("byteprint/routes/web.php", "<?php\n"), "<?php\n");
+        // Every file that gets an alias is one class of that name.
+        for (path, code) in PHP.iter().filter(|(path, _)| !path.contains("routes/")) {
+            let name = path.trim_start_matches("byteprint/").trim_end_matches(".php");
+            assert!(code.contains(&format!("class {name}")) && !code.contains("?>"), "{path}");
+        }
+    }
+
+    #[test]
     fn php_values_cannot_break_out() {
         assert_eq!(php(&json!({"a'b": ["x\\", 1, true, null]})), "['a\\'b' => ['x\\\\', 1, true, null]]");
     }
@@ -1208,11 +1259,11 @@ mod tests {
         std::fs::write(other.join("keep"), "x").unwrap();
         let made = Made { files: Files::from([("a.txt".to_string(), b"a".to_vec())]), warnings: Vec::new(), names: Names::default() };
         // The whole folder is a link, then one inside it.
-        std::os::unix::fs::symlink(&other, project.join(MADE)).unwrap();
+        std::os::unix::fs::symlink(&other, project.join(MADE[0])).unwrap();
         assert!(made.write(&project).unwrap_err().contains("is a link"));
-        std::fs::remove_file(project.join(MADE)).unwrap();
-        std::fs::create_dir(project.join(MADE)).unwrap();
-        std::os::unix::fs::symlink(&other, project.join(MADE).join("in")).unwrap();
+        std::fs::remove_file(project.join(MADE[0])).unwrap();
+        std::fs::create_dir(project.join(MADE[0])).unwrap();
+        std::os::unix::fs::symlink(&other, project.join(MADE[0]).join("in")).unwrap();
         assert!(made.write(&project).unwrap_err().contains("is a link"));
         assert_eq!(std::fs::read_dir(&other).unwrap().count(), 1);
         // A path in conf.yml that goes through a link.

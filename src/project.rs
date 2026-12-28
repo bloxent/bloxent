@@ -22,7 +22,7 @@ macro_rules! file {
 }
 
 pub fn shared() -> Files {
-    vec![file!("layout", "package.json"), file!("layout", "tsconfig.json"), (".npmrc", "# npm 10 stops with \"edgesOut\" without this.\nlegacy-peer-deps=true\n"), (".gitignore", "node_modules\n.kit\n*.byp\n*.pteroext\n")]
+    vec![file!("layout", "package.json"), file!("layout", "tsconfig.json"), (".npmrc", "# npm 10 stops with \"edgesOut\" without this.\nlegacy-peer-deps=true\n"), (".gitignore", "node_modules\n.kit\n*.blx\n*.byp\n*.pteroext\n")]
 }
 
 pub fn layout() -> Files {
@@ -125,7 +125,7 @@ fn as_owner(command: Command, _: &Path) -> Command {
     command
 }
 
-/// The panel's kit for makers is not on npm, so byp brings it along.
+/// The panel's kit for makers is not on npm, so blx brings it along.
 pub fn kit(folder: &Path) -> Result<(), String> {
     if folder.join(".kit").is_symlink() || folder.join("node_modules").is_symlink() {
         return Err(".kit or node_modules is a link. Delete it and run this again.".into());
@@ -150,7 +150,7 @@ pub fn editor(folder: &Path) -> Result<(), String> {
 
 /// tsconfig.json beside conf.yml. The rest of it is made with every build, so it knows each module that is new.
 pub fn editor_root(components: &str) -> String {
-    format!("{{\n    \"extends\": \"./.byteprint/tsconfig.editor.json\",\n    \"include\": [\"{components}\", \".byteprint/src/compat/types.d.ts\"]\n}}\n")
+    format!("{{\n    \"extends\": \"./.bloxent/tsconfig.editor.json\",\n    \"include\": [\"{components}\", \".bloxent/src/compat/types.d.ts\"]\n}}\n")
 }
 
 /// Changes whenever a file of the project is saved.
@@ -158,7 +158,7 @@ pub fn stamp(folder: &Path) -> String {
     fn walk(dir: &Path, all: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if matches!(name.as_str(), "node_modules" | "dist" | ".kit" | ".byteprint" | ".git" | "package-lock.json") || name.ends_with(".byp") || name.ends_with(".pteroext") {
+            if matches!(name.as_str(), "node_modules" | "dist" | ".kit" | ".bloxent" | ".byteprint" | ".git" | "package-lock.json") || crate::names::stem(&name) != name {
                 continue;
             }
             let Ok(about) = entry.metadata() else { continue };
@@ -185,7 +185,7 @@ enum Runner {
 impl Runner {
     fn find() -> Result<Self, String> {
         let answer = |program: &str, word: &str| Command::new(program).arg(word).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
-        if std::env::var("BYP_NODE").as_deref() != Ok("docker") {
+        if crate::names::var("NODE").as_deref() != Ok("docker") {
             let version = answer("node", "--version").unwrap_or_default();
             let mut numbers = version.trim_start_matches('v').split('.').map(|n| n.parse::<u32>().unwrap_or(0));
             if (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0)) >= (22, 12) {
@@ -408,7 +408,7 @@ fn catalogue() -> Catalogue {
 }
 
 const LIST: &str = "src/parts.ts";
-const MARK: &str = "    // byp take adds lines above this one.";
+const MARK: &str = "    // blx take adds lines above this one.";
 
 /// What can be rebuilt by a theme, and where an extension can add something.
 pub fn parts(ui: &Ui, word: Option<&str>) -> Result<Value, String> {
@@ -419,7 +419,7 @@ pub fn parts(ui: &Ui, word: Option<&str>) -> Result<Value, String> {
     let found: Vec<&Part> = all.parts.iter().filter(fits).collect();
     let places: Vec<&String> = all.places.iter().filter(|p| !word.is_empty() && (word == "places" || p.to_lowercase().contains(&word))).collect();
     if found.is_empty() && places.is_empty() {
-        return Err(format!("No part has {} in its name. See them all: byp parts", plain(&word)));
+        return Err(format!("No part has {} in its name. See them all: blx parts", plain(&word)));
     }
     for (kind, title) in [("layout", "Frames, around the pages"), ("page", "Whole pages"), ("block", "Pieces of a page")] {
         let rows: Vec<_> = found.iter().filter(|p| p.kind == kind).collect();
@@ -434,13 +434,13 @@ pub fn parts(ui: &Ui, word: Option<&str>) -> Result<Value, String> {
         ui.line("");
     }
     if places.is_empty() {
-        ui.line(&format!("Extensions can add to {} places in these pages: {}", all.places.len(), ui.cmd("byp parts places")));
+        ui.line(&format!("Extensions can add to {} places in these pages: {}", all.places.len(), ui.cmd("blx parts places")));
     } else {
         ui.line(&ui.bold("Places an extension can add to"));
         places.iter().for_each(|p| ui.line(&format!("  {}", ui.cmd(p))));
         ui.line("");
     }
-    ui.line(&format!("Change one in your theme: {}", ui.cmd("byp take <part>")));
+    ui.line(&format!("Change one in your theme: {}", ui.cmd("blx take <part>")));
     let list: Vec<Value> = found.iter().map(|p| json!({"name": p.name, "kind": p.kind, "about": p.about, "places": p.places})).collect();
     Ok(json!({"parts": list, "places": places}))
 }
@@ -448,18 +448,18 @@ pub fn parts(ui: &Ui, word: Option<&str>) -> Result<Value, String> {
 /// Copies the panel's own source of a part into the project and puts it to use.
 pub fn take(ui: &mut Ui, name: &str) -> Result<Value, String> {
     let folder = PathBuf::from(".");
-    let list = std::fs::read_to_string(LIST).map_err(|_| "Run this inside a theme that byp create --template layout made.".to_string())?.replace("\r\n", "\n");
+    let list = std::fs::read_to_string(LIST).map_err(|_| "Run this inside a theme that blx create --template layout made.".to_string())?.replace("\r\n", "\n");
     let all = catalogue();
     let Some(part) = all.parts.iter().find(|p| p.name == name) else {
         let near: Vec<&str> = all.parts.iter().map(|p| p.name.as_str()).filter(|n| n.contains(name) || name.contains(n)).take(4).collect();
-        let hint = if near.is_empty() { "See them all: byp parts".to_string() } else { format!("Did you mean {}?", near.join(", ")) };
+        let hint = if near.is_empty() { "See them all: blx parts".to_string() } else { format!("Did you mean {}?", near.join(", ")) };
         return Err(format!("The panel has no part called {}. {hint}", plain(name)));
     };
     if list.contains(&format!("'{name}':")) {
         return Err(format!("{name} is already yours. Look for it in {LIST}."));
     }
     if !list.contains(MARK) {
-        return Err(format!("{LIST} has lost the line byp adds to. Put this back before the last bracket:\n{MARK}"));
+        return Err(format!("{LIST} has lost the line blx adds to. Put this back before the last bracket:\n{MARK}"));
     }
     let runner = ready(ui, &folder)?;
     let (fine, said) = runner.run(&folder, &["node", TOOL, "eject", name])?;

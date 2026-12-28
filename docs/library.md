@@ -1,11 +1,11 @@
-# $byteprint, the library
+# $bloxent, the library
 
-`$byteprint` is there in every view and in every script of `Console.yml`. In a class, ask for it:
+`$bloxent` is there in every view and in every script of `Console.yml`. In a class, ask for it:
 
 ```php
 use {runtime}\Library;
 
-public function __construct(private Library $byteprint)
+public function __construct(private Library $bloxent)
 {
 }
 ```
@@ -68,13 +68,13 @@ The job has `id()`, `progress($percent, $text)`, `cancelled()`, `done($text)`, `
 | `extensions()` | The names of all that are on |
 | `extensionConfig($identifier)` | `['info' => ['name' => …, 'version' => …]]`, or `null`. The words are those of `conf.yml` |
 | `extensionsConfigs()` | The same for all of them, as a collection |
-| `extensionMetadata($identifier)` | Always `null`. In v1 it asked a server on the internet; Byteprint asks nobody |
+| `extensionMetadata($identifier)` | Always `null`. In v1 it asked a server on the internet; Bloxent asks nobody |
 
 ## Files
 
 | | |
 |---|---|
-| `importStylesheet($url)`, `importScript($url)` | A tag for a view: `{!! $byteprint->importScript('{webroot/public}/a.js') !!}`. After an update browsers load the new file |
+| `importStylesheet($url)`, `importScript($url)` | A tag for a view: `{!! $bloxent->importScript('{webroot/public}/a.js') !!}`. After an update browsers load the new file |
 | `fileRead($path)` | What is in it, or empty text |
 | `fileMake($path)` | Makes an empty file |
 | `fileWipe($path)` | **Deletes** a file or a whole folder. Says whether it worked |

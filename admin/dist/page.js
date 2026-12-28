@@ -7,7 +7,7 @@ import Log from './log.js';
 import More from './more.js';
 import One, { isNewer } from './one.js';
 import { Build, History, Themes } from './rest.js';
-import { Go, Icons, Open, Out, say } from './ui.js';
+import { Go, Icons, Open, Out, program, say } from './ui.js';
 import { Bar } from './work.js';
 import { direction, language, t } from './words.js';
 
@@ -66,13 +66,14 @@ export default function Page() {
         refresh: () => Promise.all(all.map((query) => query.refetch())),
     };
     say(notes.data?.state?.at);
+    program(notes.data?.state?.byp);
     const View = id ? One : tabs[tab];
     const lit = id && !every.some((one) => one.id === id) ? 'more' : tab;
 
-    return h(PageContentBlock, { title: 'Byteprint' },
+    return h(PageContentBlock, { title: 'Bloxent' },
         h('div', { className: 'byp-page', dir: direction, lang: language },
-            h('header', { className: 'byp-head' }, h(Mark), h('h1', {}, 'Byteprint'), version && h('bdi', { className: 'byp-soft' }, version)),
-            h('nav', { className: 'byp-tabs', 'aria-label': 'Byteprint', ref: row },
+            h('header', { className: 'byp-head' }, h(Mark), h('h1', {}, 'Bloxent'), version && h('bdi', { className: 'byp-soft' }, version)),
+            h('nav', { className: 'byp-tabs', 'aria-label': 'Bloxent', ref: row },
                 Object.keys(tabs).map((name) => h(Go, { key: name, to: name === 'overview' ? {} : { tab: name }, className: 'byp-tab', 'aria-current': tab === name && !id ? 'page' : undefined, 'data-on': lit === name ? '' : undefined }, t(`tab_${name}`))),
                 data.studio && h(Open, { path: data.studio.path, className: 'byp-tab' }, data.studio.label)),
             !id && alone.includes(tab) ? h('div', { key: tab, className: 'byp-view' }, h(View))

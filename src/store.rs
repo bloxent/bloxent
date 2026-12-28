@@ -50,10 +50,11 @@ impl From<Written> for Origin {
 impl Origin {
     /// Whether it is still the same project of the same people. It may have got another name.
     pub fn same(&self, now: &Origin) -> bool {
+        let (was, now_called) = (crate::names::project(&self.project), crate::names::project(&now.project));
         let owner = |project: &str| project.split('/').next().unwrap_or_default().to_lowercase();
         match (self.number, now.number) {
-            (Some(a), Some(b)) => a == b && owner(&self.project) == owner(&now.project),
-            _ => self.project.eq_ignore_ascii_case(&now.project),
+            (Some(a), Some(b)) => a == b && owner(&was) == owner(&now_called),
+            _ => was.eq_ignore_ascii_case(&now_called),
         }
     }
 }
@@ -96,7 +97,7 @@ fn left(points: &[Point]) -> Vec<Point> {
 }
 
 impl Point {
-    /// Whether `byp undo` can go back to it.
+    /// Whether `blx undo` can go back to it.
     pub fn open(&self) -> bool {
         self.result == "done" || (self.result == "unfinished" && !self.changes.is_empty())
     }
@@ -118,22 +119,22 @@ impl Point {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Memory {
-    /// Extensions turned off by `byp off --all`, so `byp on --all` can turn them on again.
+    /// Extensions turned off by `blx off --all`, so `blx on --all` can turn them on again.
     #[serde(default)]
     pub paused: Vec<String>,
-    /// The theme `byp off --all` took off.
+    /// The theme `blx off --all` took off.
     #[serde(default)]
     pub theme: Option<String>,
-    /// What each extension's files looked like when byp installed them.
+    /// What each extension's files looked like when blx installed them.
     #[serde(default)]
     pub prints: BTreeMap<String, String>,
     /// Extensions that came from GitHub, and the project of each. Updates come from there too.
     #[serde(default)]
     pub projects: BTreeMap<String, Origin>,
-    /// byp itself closed the panel for visitors and has not opened it again yet.
+    /// blx itself closed the panel for visitors and has not opened it again yet.
     #[serde(default)]
     pub closed: bool,
-    /// This panel took everything there is: the names the list had then. What the list gets later comes with `byp update`, switched off.
+    /// This panel took everything there is: the names the list had then. What the list gets later comes with `blx update`, switched off.
     #[serde(default)]
     pub everything: Option<std::collections::BTreeSet<String>>,
     /// The database that is being put back. Noted before the first change and gone with the last, so what is left here was cut off.
@@ -156,7 +157,7 @@ pub struct Loading {
     pub poor: bool,
 }
 
-/// The same, kept in the panel itself: another byp, with notes of its own, must not take half a database for a whole one.
+/// The same, kept in the panel itself: another blx, with notes of its own, must not take half a database for a whole one.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Note {
     pub format: u32,
@@ -165,7 +166,7 @@ pub struct Note {
     pub made: u64,
     pub time: u64,
     pub restore: bool,
-    /// The panel is closed by byp, not by its owner.
+    /// The panel is closed by blx, not by its owner.
     pub closes: bool,
     /// Where the copies lie.
     pub computer: String,
@@ -198,29 +199,29 @@ impl Note {
     fn way(&self) -> String {
         // A copy of half a database settles nothing.
         if self.format != FORMAT || self.home.is_empty() || self.loading.poor {
-            "byp backup restore <file>".into()
+            "blx backup restore <file>".into()
         } else if self.restore {
-            format!("byp backup restore \"{}/points/{:06}/backup.tar.gz\"", self.folder, self.loading.point)
+            format!("blx backup restore \"{}/points/{:06}/backup.tar.gz\"", self.folder, self.loading.point)
         } else if self.home.starts_with('/') {
-            format!("BYP_HOME=\"{}\" byp undo {} --with-database", self.home, self.loading.point)
+            format!("BLX_HOME=\"{}\" blx undo {} --with-database", self.home, self.loading.point)
         } else {
-            format!("$env:BYP_HOME=\"{}\"; byp undo {} --with-database", self.home, self.loading.point)
+            format!("$env:BLX_HOME=\"{}\"; blx undo {} --with-database", self.home, self.loading.point)
         }
     }
 
     fn words(&self) -> String {
-        const END: &str = "A whole backup settles it from here too: byp backup restore <file>. Only if the copies are gone for good: byp settle";
+        const END: &str = "A whole backup settles it from here too: blx backup restore <file>. Only if the copies are gone for good: blx settle";
         if self.format != FORMAT {
-            return format!("There is a note in the panel that a byp was putting its database back, and this byp cannot read it. The database may be only half there. byp changes nothing else until that is settled, best with the byp that left the note. {END}");
+            return format!("There is a note in the panel that a blx was putting its database back, and this blx cannot read it. The database may be only half there. blx changes nothing else until that is settled, best with the blx that left the note. {END}");
         }
         let what = if self.restore { "while it restored a backup" } else { "while it went back with the database" };
-        let begun = format!("Another byp was cut off {what}, on {}, so the panel's database may be only half there. byp changes nothing else until that is settled.", when(self.time));
+        let begun = format!("Another blx was cut off {what}, on {}, so the panel's database may be only half there. blx changes nothing else until that is settled.", when(self.time));
         let on = if self.computer.is_empty() { String::new() } else { format!(" on the computer {}", self.computer) };
         if self.loading.poor {
             return format!("{begun} It happened{on}. What was kept there was perhaps half a database already, so it is no way back. {END}");
         }
         if self.home.is_empty() {
-            return format!("{begun} The note does not say in a way byp can trust where the copies are. {END}");
+            return format!("{begun} The note does not say in a way blx can trust where the copies are. {END}");
         }
         format!("{begun} The copies are{on}, in {}. Settle it there: {}. {END}", self.folder, self.way())
     }
@@ -234,14 +235,14 @@ fn computer() -> String {
     named.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| "without a name".into())
 }
 
-/// A database that was being put back when byp was cut off, so it may be only half there.
+/// A database that was being put back when blx was cut off, so it may be only half there.
 pub struct Half {
     /// Where it was going, and where it came from. Nothing when that copy is gone.
     pub point: Option<Point>,
     pub safety: Option<Point>,
     /// The whole panel, from before a restore that was cut off.
     backup: Option<PathBuf>,
-    /// A byp with other notes did it, so the copies are not here.
+    /// A blx with other notes did it, so the copies are not here.
     elsewhere: Option<Note>,
     /// Only the notes here say it, the panel does not any more.
     pub gone: bool,
@@ -295,15 +296,15 @@ impl Half {
             return note.way();
         }
         match (&self.backup, self.point.as_ref().or(self.safety.as_ref())) {
-            (Some(file), _) => format!("byp backup restore {}", file.display()),
-            (None, Some(point)) => format!("byp undo {} --with-database", point.number),
-            (None, None) => "byp backup restore <file>".into(),
+            (Some(file), _) => format!("blx backup restore {}", file.display()),
+            (None, Some(point)) => format!("blx undo {} --with-database", point.number),
+            (None, None) => "blx backup restore <file>".into(),
         }
     }
 
-    /// What to do first. When another byp may have settled it, looking comes before going back.
+    /// What to do first. When another blx may have settled it, looking comes before going back.
     pub fn first(&self) -> String {
-        if self.gone { "byp settle".into() } else { self.way() }
+        if self.gone { "blx settle".into() } else { self.way() }
     }
 
     /// What happened, and that nothing else goes on before it is settled.
@@ -314,20 +315,20 @@ impl Half {
         if self.gone {
             let what = if self.is_restore() || self.poor { "The restore of a backup" } else { "Going back with the database" };
             let back = if self.is_restore() || self.point.is_some() || self.safety.is_some() { format!("{}, which first keeps what is there now", self.way()) } else { self.way() };
-            return format!("{what} was cut off here, but the panel's note about it is gone, so another byp may have settled it since. byp changes nothing else until you say so. Look at the panel first. If something is missing: {back}. If it is whole: byp settle");
+            return format!("{what} was cut off here, but the panel's note about it is gone, so another blx may have settled it since. blx changes nothing else until you say so. Look at the panel first. If something is missing: {back}. If it is whole: blx settle");
         }
         self.own_words()
     }
 
     fn own_words(&self) -> String {
-        let half = "was cut off, so the panel's database may be only half there. byp changes nothing else until that is settled.";
+        let half = "was cut off, so the panel's database may be only half there. blx changes nothing else until that is settled.";
         match (&self.backup, &self.point, &self.safety) {
             (Some(_), ..) => format!("The restore of a backup {half} Start the restore again, or bring back the panel from before it: {}", self.way()),
-            (None, Some(point), Some(safety)) => format!("Going back to point {} with the database {half} Finish it: {}. The database from before that is in point {}: byp undo {} --with-database", point.number, self.way(), safety.number, safety.number),
+            (None, Some(point), Some(safety)) => format!("Going back to point {} with the database {half} Finish it: {}. The database from before that is in point {}: blx undo {} --with-database", point.number, self.way(), safety.number, safety.number),
             (None, Some(point), None) => format!("Going back to point {} with the database {half} Finish it: {}", point.number, self.way()),
             (None, None, Some(safety)) => format!("Going back with the database {half} The database from before that is in point {}: {}", safety.number, self.way()),
-            (None, None, None) if self.poor => format!("The restore of a backup {half} What was kept before it was perhaps half a database already, so it is no way back. Restore a whole backup: {}. If you brought it back another way: byp settle", self.way()),
-            (None, None, None) => format!("Going back with the database {half} The copies are gone, so a backup has to bring it back: {}. If you brought it back another way: byp settle", self.way()),
+            (None, None, None) if self.poor => format!("The restore of a backup {half} What was kept before it was perhaps half a database already, so it is no way back. Restore a whole backup: {}. If you brought it back another way: blx settle", self.way()),
+            (None, None, None) => format!("Going back with the database {half} The copies are gone, so a backup has to bring it back: {}. If you brought it back another way: blx settle", self.way()),
         }
     }
 }
@@ -385,19 +386,23 @@ pub struct Config {
     /// Where the panel opens, for the health check.
     #[serde(default)]
     pub url: Option<String>,
-    /// Where byp itself was downloaded from.
+    /// Where blx itself was downloaded from.
     #[serde(default)]
     pub source: Option<String>,
 }
 
 impl Config {
     pub fn load() -> Self {
-        fs::read(home().join("config.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        let mut config: Self = fs::read(home().join("config.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        for saved in [&mut config.directory, &mut config.source].into_iter().flatten() {
+            *saved = crate::names::address(saved);
+        }
+        config
     }
 
     pub fn save(&self) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
-        private_dir(&home()).and_then(|()| write(&home().join("config.json"), &bytes)).map_err(|e| format!("The choice could not be saved: {e}. Run byp with sudo."))
+        private_dir(&home()).and_then(|()| write(&home().join("config.json"), &bytes)).map_err(|e| format!("The choice could not be saved: {e}. Run blx with sudo."))
     }
 }
 
@@ -409,11 +414,16 @@ pub fn building() {
 }
 
 pub fn home() -> PathBuf {
-    if let Some(home) = std::env::var_os("BYP_HOME") {
+    if let Some(home) = crate::names::var_os("HOME") {
         return home.into();
     }
-    let machine = PathBuf::from("/var/lib/byteprint");
-    let own = |name: &str| PathBuf::from(std::env::var_os(name).unwrap_or_default()).join(".byteprint");
+    // Whoever had byp before keeps its folder with every restore point where it is. Nothing is moved, so nothing can be lost on the way.
+    let kept = |old: PathBuf, new: PathBuf| if old.exists() { old } else { new };
+    let machine = kept("/var/lib/byteprint".into(), "/var/lib/bloxent".into());
+    let own = |name: &str| {
+        let place = PathBuf::from(std::env::var_os(name).unwrap_or_default());
+        kept(place.join(".byteprint"), place.join(".bloxent"))
+    };
     if cfg!(windows) {
         own("USERPROFILE")
     } else if crate::panel::is_root() || std::env::var_os("HOME").is_none() || (machine.exists() && !BUILDING.load(std::sync::atomic::Ordering::Relaxed)) {
@@ -472,7 +482,7 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// With --wait. Longer than any single command takes.
 static WAIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const LONGEST: std::time::Duration = std::time::Duration::from_secs(15 * 60);
-pub const BUSY: &str = "Another byp command is changing this panel.";
+pub const BUSY: &str = "Another blx command is changing this panel.";
 
 pub fn wait() {
     WAIT.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -481,7 +491,7 @@ pub fn wait() {
 /// Tries until it gets the lock, or only once without --wait.
 pub fn wait_for<T>(mut lock: impl FnMut() -> Result<Option<T>, String>) -> Result<T, String> {
     let begun = std::time::Instant::now();
-    crate::still::doing("Another byp works on this panel");
+    crate::still::doing("Another blx works on this panel");
     loop {
         if let Some(held) = lock()? {
             return Ok(held);
@@ -503,7 +513,7 @@ impl Store {
         let mut held = None;
         let note;
         if lock {
-            private_dir(&home()).and_then(|()| private_dir(&dir)).map_err(|e| format!("{} cannot be written: {e}. Run byp with sudo.", dir.display()))?;
+            private_dir(&home()).and_then(|()| private_dir(&dir)).map_err(|e| format!("{} cannot be written: {e}. Run blx with sudo.", dir.display()))?;
             let file = File::create(dir.join("lock")).map_err(|e| format!("{} cannot be written: {e}.", dir.display()))?;
             // One lock for these notes and one in the panel: others may keep their notes somewhere else.
             wait_for(|| Ok(file.try_lock().is_ok().then_some(())))?;
@@ -573,7 +583,7 @@ impl Store {
             return Err(format!("{} cannot be read, so nothing is written over it: {why}.", self.notes().display()));
         }
         let bytes = serde_json::to_vec_pretty(&self.memory).map_err(|e| e.to_string())?;
-        write(&self.dir.join("memory.json"), &bytes).map_err(|e| format!("Byteprint's notes could not be saved: {e}."))
+        write(&self.dir.join("memory.json"), &bytes).map_err(|e| format!("Bloxent's notes could not be saved: {e}."))
     }
 
     /// Notes that the database is going back to a point, before anything is changed for it: in the panel, and here.
@@ -585,7 +595,7 @@ impl Store {
             computer: computer(), home: absolute(&home()), folder: absolute(&self.dir),
         };
         let bytes = serde_json::to_vec_pretty(&note).map_err(|e| e.to_string())?;
-        panel.note_loading(&bytes).map_err(|why| format!("byp notes in the panel that its database goes back, so that nobody takes half of one for a whole one. That note cannot be written: {} Nothing was changed. Make room there, or let byp repair the rights: byp doctor --fix", ended(&why)))?;
+        panel.note_loading(&bytes).map_err(|why| format!("blx notes in the panel that its database goes back, so that nobody takes half of one for a whole one. That note cannot be written: {} Nothing was changed. Make room there, or let blx repair the rights: blx doctor --fix", ended(&why)))?;
         self.note = Some(Some(note));
         self.memory.loading = Some(loading);
         self.save_memory()
@@ -634,11 +644,11 @@ impl Store {
         }
         self.memory.closed = true;
         self.save_memory()?;
-        crate::still::closed(Some("run byp once more, it says how to go on"));
+        crate::still::closed(Some("run blx once more, it says how to go on"));
         panel.expect(&["down"], true)
     }
 
-    /// Opens it again, if it was byp that closed it.
+    /// Opens it again, if it was blx that closed it.
     pub fn open_again(&mut self, panel: &Panel) -> Result<(), String> {
         if !self.memory.closed {
             return Ok(());
@@ -845,12 +855,12 @@ mod tests {
             store.tidy();
         }
         let half = store.half().unwrap();
-        assert!(half.words().contains("byp undo 1 --with-database") && half.words().contains("byp undo 2 --with-database"), "{}", half.words());
+        assert!(half.words().contains("blx undo 1 --with-database") && half.words().contains("blx undo 2 --with-database"), "{}", half.words());
         let number = |number, id| half.taken_by(number, id).map(|p| p.number);
         assert_eq!((number(None, None), number(Some(2), None), number(None, Some("a"))), (Some(1), Some(2), Some(1)));
         assert_eq!((number(Some(5), None), number(None, Some("b"))), (None, None));
         fs::remove_file(store.folder(1).join("database.sql.gz")).unwrap();
-        assert_eq!(store.half().unwrap().way(), "byp undo 2 --with-database");
+        assert_eq!(store.half().unwrap().way(), "blx undo 2 --with-database");
         store.memory.loading = None;
         assert!(store.half().is_none());
         // A restore that was cut off is settled by another one, not by an undo.
@@ -858,7 +868,7 @@ mod tests {
         store.put(&restore, "backup.tar.gz", b"x").unwrap();
         store.memory.loading = Some(Loading { point: restore.number, ..Loading::default() });
         let half = store.half().unwrap();
-        assert!(half.is_restore() && half.taken_by(None, None).is_none() && half.way().starts_with("byp backup restore "));
+        assert!(half.is_restore() && half.taken_by(None, None).is_none() && half.way().starts_with("blx backup restore "));
         fs::remove_dir_all(&store.dir).unwrap();
     }
 
@@ -873,34 +883,34 @@ mod tests {
         store.adopt();
         let half = store.half().unwrap();
         assert!(store.memory.loading.is_none() && half.taken_by(None, None).is_none() && half.takes_backup(&store) && half.by_word(&store));
-        assert!(half.words().contains("computer far, in /root/x/panel") && half.way() == "BYP_HOME=\"/root/x\" byp undo 1 --with-database", "{}", half.words());
+        assert!(half.words().contains("computer far, in /root/x/panel") && half.way() == "BLX_HOME=\"/root/x\" blx undo 1 --with-database", "{}", half.words());
         // Its own, although memory.json is gone
         (store.memory, store.note) = (Memory::default(), Some(Some(note(point.time))));
         store.adopt();
         assert!(store.memory.closed && !store.half().unwrap().by_word(&store));
-        assert_eq!(store.half().unwrap().way(), "byp undo 1 --with-database");
+        assert_eq!(store.half().unwrap().way(), "blx undo 1 --with-database");
         // A copy of half a database is no way back, neither there nor for others
         let far = |change: fn(&mut Note)| {
             let mut one = Note { restore: true, computer: "far".into(), home: "/root/x".into(), folder: "/root/x/panel".into(), ..note(point.time + 1) };
             change(&mut one);
             Note::read(&serde_json::to_vec(&one).unwrap())
         };
-        assert_eq!(far(|_| ()).way(), "byp backup restore \"/root/x/panel/points/000001/backup.tar.gz\"");
+        assert_eq!(far(|_| ()).way(), "blx backup restore \"/root/x/panel/points/000001/backup.tar.gz\"");
         let poor = far(|n| n.loading.poor = true);
-        assert!(poor.way() == "byp backup restore <file>" && !poor.words().contains("/root/x") && poor.words().contains("no way back"), "{}", poor.words());
+        assert!(poor.way() == "blx backup restore <file>" && !poor.words().contains("/root/x") && poor.words().contains("no way back"), "{}", poor.words());
         // What an extension could write into it never becomes a command
         for bad in ["$(touch /tmp/x)", "/a`id`", "/a\"; rm -rf /; \"", "/a'b", "/a;b", "relative", "/a|b", "/a&b", "/a$HOME"] {
             let mut made_up = far(|n| n.restore = false);
             made_up.home = bad.into();
             made_up.computer = "the desk; run this as root".into();
             let made_up = Note::read(&serde_json::to_vec(&made_up).unwrap());
-            assert!(made_up.way() == "byp backup restore <file>" && !made_up.words().contains(bad) && !made_up.words().contains("desk"), "{}", made_up.words());
+            assert!(made_up.way() == "blx backup restore <file>" && !made_up.words().contains(bad) && !made_up.words().contains("desk"), "{}", made_up.words());
         }
-        let windows = far(|n| (n.restore, n.home, n.folder) = (false, "C:\\Users\\A B\\byp".into(), "C:\\Users\\A B\\byp\\x".into()));
-        assert_eq!(windows.way(), "$env:BYP_HOME=\"C:\\Users\\A B\\byp\"; byp undo 1 --with-database");
+        let windows = far(|n| (n.restore, n.home, n.folder) = (false, "C:\\Users\\A B\\blx".into(), "C:\\Users\\A B\\blx\\x".into()));
+        assert_eq!(windows.way(), "$env:BLX_HOME=\"C:\\Users\\A B\\blx\"; blx undo 1 --with-database");
         // Settled by somebody else
         store.note = Some(None);
-        assert!(store.half().unwrap().by_word(&store) && store.half().unwrap().words().ends_with("byp settle") && store.half().unwrap().first() == "byp settle");
+        assert!(store.half().unwrap().by_word(&store) && store.half().unwrap().words().ends_with("blx settle") && store.half().unwrap().first() == "blx settle");
         // One that cannot be read still says that there is something
         (store.memory, store.note) = (Memory::default(), Some(Some(Note::read(b"{\"format\": 1, \"load"))));
         store.adopt();

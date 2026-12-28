@@ -1,4 +1,4 @@
-//! What `byp` shows when it is started on its own.
+//! What `blx` shows when it is started on its own.
 
 use crate::directory::Directory;
 use crate::lists;
@@ -88,7 +88,7 @@ fn finish(panel: &Panel, ui: &mut Ui, options: &Options) {
     let options = Options { with_database: true, directory: options.directory.clone(), kit: None, ..*options };
     let done = ops::enter(panel, ui, true).and_then(|mut s| match s.half() {
         Some(half) if half.is_restore() => {
-            let file = half.way().trim_start_matches("byp backup restore ").to_string();
+            let file = half.way().trim_start_matches("blx backup restore ").to_string();
             crate::backup::restore(panel, &mut s, ui, &file, &options)
         }
         Some(half) if half.taken_by(None, None).is_none() => Err(half.words()),
@@ -141,7 +141,7 @@ fn install(panel: &Panel, ui: &mut Ui, options: &Options) {
         loop {
             let mut rows: Vec<Row> = entries.iter().map(|e| Row::new(e.title(), e.description.as_deref().unwrap_or(""))).collect();
             rows.push(Row::new("Search", "By name, author or what it is for"));
-            rows.push(Row::new("From a file", "A .byp or .pteroext on this machine"));
+            rows.push(Row::new("From a file", "A .blx or .pteroext on this machine"));
             match pick(ui, if entries.is_empty() { "Nothing found" } else { "Install" }, &rows, 0) {
                 None => return,
                 // An empty answer brings back the whole list.
@@ -199,7 +199,7 @@ fn themes(panel: &Panel, ui: &mut Ui, options: &Options) -> Result<(), String> {
     for (n, row) in rows.iter_mut().enumerate() {
         row.dot = ui.dot(if n == now { &Dot::Good } else { &Dot::Off });
     }
-    rows.push(Row::new("From a file", "A .byp or .pteroext on this machine"));
+    rows.push(Row::new("From a file", "A .blx or .pteroext on this machine"));
     let Some(chosen) = pick(ui, "Themes", &rows, now) else { return Ok(()) };
     let Some(what) = ids.get(chosen).cloned().or_else(|| menu::ask(ui, "Path of the file")) else { return Ok(()) };
     let done = ops::enter(panel, ui, false).and_then(|mut s| ops::theme(panel, &mut s, ui, &what, options));

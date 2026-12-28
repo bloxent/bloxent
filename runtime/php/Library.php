@@ -9,7 +9,7 @@ use Pterodactyl\Models\User;
 use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Pterodactyl\Services\Extensions\ExtensionSettings;
 
-/** What your PHP gets as $byteprint. Also there as $blueprint, for code that comes from v1. */
+/** What your PHP gets as $bloxent, and as $byteprint from before 0.7. Also there as $blueprint, for code that comes from v1. */
 class Library
 {
     /** @var list<array{type: string, message: string}> */
@@ -32,7 +32,7 @@ class Library
         if ($records === []) {
             $all = $table === $this->id || $this->extension($table) ? $this->store($table)->all() : $this->store($table)->getByPrefix($table.'::');
 
-            // Values of Byteprint itself and of other tables are not part of this one.
+            // Values of Bloxent itself and of other tables are not part of this one.
             return array_filter($all, fn (string $key): bool => ! str_contains($key, '::'), ARRAY_FILTER_USE_KEY);
         }
 
@@ -181,7 +181,7 @@ class Library
         return collect($this->extensions())->map(fn (string $id): ?array => $this->extensionConfig($id))->filter()->values();
     }
 
-    /** What a shop on the internet says about an extension. Byteprint asks nobody, so there is never an answer. */
+    /** What a shop on the internet says about an extension. Bloxent asks nobody, so there is never an answer. */
     public function extensionMetadata(string $identifier): ?array
     {
         return null;

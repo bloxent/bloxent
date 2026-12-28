@@ -1,6 +1,6 @@
 {
   "id": "byteprint",
-  "name": "Byteprint",
+  "name": "Bloxent",
   "version": "__VERSION__",
   "author": "Zrzur",
   "description": "What is installed, what was changed, and everything you need to build for this panel.",
@@ -13,7 +13,7 @@
     "mode": "native",
     "prefix": "byp",
     "screens": [
-      { "id": "main", "area": "admin", "path": "byteprint", "nav": { "label": "Byteprint", "icon": "puzzle", "order": 1000 } }
+      { "id": "main", "area": "admin", "path": "byteprint", "nav": { "label": "Bloxent", "icon": "puzzle", "order": 1000 } }
     ]
   }
 }

@@ -52,10 +52,10 @@ pub fn search(ui: &Ui, words: &[String], kind: Option<&str>, options: &Options) 
         if let Some(text) = &e.description {
             ui.line(&format!("  {text}"));
         }
-        ui.line(&format!("  {}", ui.cmd(&format!("byp show {}", e.id))));
+        ui.line(&format!("  {}", ui.cmd(&format!("blx show {}", e.id))));
     }
     if found.is_empty() {
-        ui.line(&if words.is_empty() { "The extension list has nothing like that yet.".to_string() } else { format!("Nothing in the extension list has {}. See everything with {}.", plain(&words.join(" ")), ui.cmd("byp search")) });
+        ui.line(&if words.is_empty() { "The extension list has nothing like that yet.".to_string() } else { format!("Nothing in the extension list has {}. See everything with {}.", plain(&words.join(" ")), ui.cmd("blx search")) });
     }
     Ok(json!({"found": found.into_iter().map(about).collect::<Vec<_>>()}))
 }
@@ -81,7 +81,7 @@ pub fn show(ui: &Ui, panel: Result<Panel, String>, id: &str, options: &Options) 
     let list = Directory::load(options.directory.as_deref())?;
     let versions = list.versions(id);
     let newest = list.get(id).or(versions.first().copied());
-    let Some(e) = newest else { return list.need(id).map(about) };
+    let Some(e) = newest else { return if crate::names::is_page(id) { own_page(ui, panel) } else { list.need(id).map(about) } };
     let here = panel.and_then(|p| here(&p, id, &versions));
     ui.quiet();
     let row = |k: &str, v: &str| ui.line(&format!("  {} {v}", ui.soft(&format!("{k:<12}"))));
@@ -134,7 +134,7 @@ pub fn show(ui: &Ui, panel: Result<Panel, String>, id: &str, options: &Options) 
         ui.line("Every version was withdrawn, so it cannot be installed.");
     } else {
         let how = if e.is_theme() { "theme" } else { "install" };
-        ui.line(&format!("Get it: {}", ui.cmd(&format!("byp {how} {id}"))));
+        ui.line(&format!("Get it: {}", ui.cmd(&format!("blx {how} {id}"))));
     }
     let mut data = about(e);
     data["versions"] = versions.iter().enumerate().map(|(n, v)| json!({
@@ -144,6 +144,25 @@ pub fn show(ui: &Ui, panel: Result<Panel, String>, id: &str, options: &Options) 
     data["panel_version"] = json!(here.as_ref().ok().map(|h| &h.version));
     data["installed"] = json!(here.as_ref().ok().and_then(|h| h.installed.as_ref()));
     Ok(data)
+}
+
+/// Bloxent's own page is in no list: it comes with this program.
+fn own_page(ui: &Ui, panel: Result<Panel, String>) -> Done {
+    let m = crate::admin::package()?.manifest;
+    let installed = panel.and_then(|p| p.state()).ok().and_then(|s| s.extensions.get(&m.id).map(|e| e.manifest.version.clone()));
+    ui.quiet();
+    ui.line(&format!("{} {}", ui.bold(&m.name), m.version));
+    if let Some(text) = &m.description {
+        ui.line(&format!("  {text}"));
+    }
+    let row = |k: &str, v: &str| ui.line(&format!("  {} {v}", ui.soft(&format!("{k:<12}"))));
+    row("Name", &m.id);
+    if let Some(version) = &installed {
+        row("Installed", version);
+    }
+    ui.line("");
+    ui.line(&format!("It comes with blx, not from the list. {}", ui.cmd(if installed.is_some() { "blx self-update" } else { "blx admin" })));
+    Ok(json!({"id": m.id, "name": m.name, "description": m.description, "version": m.version, "installed": installed}))
 }
 
 /// The part of CHANGELOG.md about one version, and its date if the heading has one.
@@ -220,7 +239,7 @@ fn existing(file: &Path) -> Result<(Fields, Vec<Fields>), String> {
     let wrong = |why: &str| format!("list.json has a mistake, {why}. Correct it and try again. Nothing was written.");
     let all: Value = serde_json::from_slice(&bytes).map_err(|e| wrong(&format!("near line {}: {}", e.line(), plain(&e.to_string()))))?;
     if all["format"] != 1 {
-        return Err("list.json was made with a newer byp, or it is not an extension list. Nothing was written. A newer byp: byp self-update".into());
+        return Err("list.json was made with a newer blx, or it is not an extension list. Nothing was written. A newer blx: blx self-update".into());
     }
     let mut entries: Vec<Fields> = Vec::new();
     for e in all["extensions"].as_array().ok_or_else(|| wrong("it has no \"extensions\""))? {
@@ -256,22 +275,22 @@ pub fn make(ui: &mut Ui, folder: &str, options: &Options) -> Done {
     let folder = Path::new(folder);
     let shown = plain(&folder.display().to_string());
     if !folder.is_dir() {
-        return Err(format!("{shown} is not a folder. Name the one your packages are in, for example: byp make-list my-list"));
+        return Err(format!("{shown} is not a folder. Name the one your packages are in, for example: blx make-list my-list"));
     }
     let file = folder.join("list.json");
     let (mut top, old) = existing(&file)?;
     let there = std::fs::read_dir(folder).map_err(|e| format!("{shown} cannot be read: {e}."))?;
-    let mut names: Vec<String> = there.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_file())).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".byp") || n.ends_with(".pteroext")).collect();
+    let mut names: Vec<String> = there.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_file())).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| crate::names::stem(n) != n).collect();
     if names.is_empty() {
-        return Err(format!("There is no .byp or .pteroext file in {shown}. Make one with byp package and copy it there."));
+        return Err(format!("There is no .blx or .pteroext file in {shown}. Make one with blx package and copy it there."));
     }
-    // Both endings hold the same package; .byp is the one that gets listed.
-    names.sort_by_key(|n| (n.ends_with(".pteroext"), n.clone()));
+    // All endings hold the same package; .blx is the one that gets listed.
+    names.sort_by_key(|n| (crate::names::PACKAGES.iter().position(|e| n.ends_with(e)), n.clone()));
 
     let mut listed: Vec<Fields> = Vec::new();
     let mut from: Vec<(String, String)> = Vec::new();
     let mut problems = 0;
-    let stem = |name: &str| name.trim_end_matches(".byp").trim_end_matches(".pteroext").to_string();
+    let stem = |name: &str| crate::names::stem(name).to_string();
     for name in &names {
         ui.busy(&format!("Checking {}", plain(name)));
         let checked = if directory::beside(name) {
@@ -301,7 +320,7 @@ pub fn make(ui: &mut Ui, folder: &str, options: &Options) -> Done {
             continue;
         }
         if cares > 0 {
-            ui.step(Dot::Care, "Look at", &format!("{name}: {}. See byp validate {name}", if cares == 1 { "1 note".into() } else { format!("{cares} notes") }));
+            ui.step(Dot::Care, "Look at", &format!("{name}: {}. See blx validate {name}", if cares == 1 { "1 note".into() } else { format!("{cares} notes") }));
         }
         from.push((name.clone(), text(&new, "sha256").to_string()));
         let before = old.iter().find(|o| is_same(o, &new));
@@ -358,9 +377,9 @@ pub fn make(ui: &mut Ui, folder: &str, options: &Options) -> Done {
     top.insert("extensions".into(), Value::from(listed.iter().cloned().map(Value::Object).collect::<Vec<_>>()));
     let bytes = (serde_json::to_string_pretty(&top).map_err(|e| e.to_string())? + "\n").into_bytes();
     if bytes.len() as u64 > directory::MAX_LIST {
-        return Err("The list would be larger than 5 MB, the most byp reads. Shorten the notes or take old versions out.".into());
+        return Err("The list would be larger than 5 MB, the most blx reads. Shorten the notes or take old versions out.".into());
     }
-    // Read back the way owners read it, so nothing is written that byp would refuse.
+    // Read back the way owners read it, so nothing is written that blx would refuse.
     let list = Directory::parse(&bytes, "").map_err(|why| format!("{why} Correct list.json by hand. Nothing was written."))?;
     for kit in &list.kits {
         for id in kit.extensions.iter().filter(|id| list.get(id).is_none()) {
@@ -382,7 +401,7 @@ pub fn make(ui: &mut Ui, folder: &str, options: &Options) -> Done {
     }
     store::replace(&file, &bytes, 0o644).map_err(|e| format!("list.json cannot be written: {e}."))?;
     ui.line(&ui.bold(&format!("list.json is written: {size}.")));
-    ui.line(&format!("Try it: {}", ui.cmd(&format!("byp search --directory {}", plain(&file.display().to_string())))));
+    ui.line(&format!("Try it: {}", ui.cmd(&format!("blx search --directory {}", plain(&file.display().to_string())))));
     ui.line(&ui.soft("Then put the whole folder at an https address."));
     Ok(data)
 }
@@ -409,10 +428,10 @@ mod tests {
     #[test]
     fn keeps_what_was_written_by_hand() {
         let fields = |v: Value| v.as_object().unwrap().clone();
-        let old = fields(json!({"id": "a", "version": "1.0.0", "type": "theme", "notes": "mine", "withdrawn": "bad", "mine": 1, "author": "old", "file": "old.byp"}));
-        let new = fields(json!({"id": "a", "version": "1.0.0", "notes": "theirs", "author": "new", "file": "a.byp"}));
+        let old = fields(json!({"id": "a", "version": "1.0.0", "type": "theme", "notes": "mine", "withdrawn": "bad", "mine": 1, "author": "old", "file": "old.blx"}));
+        let new = fields(json!({"id": "a", "version": "1.0.0", "notes": "theirs", "author": "new", "file": "a.blx"}));
         let all = merge(Some(&old), new);
-        assert_eq!(Value::Object(all), json!({"id": "a", "version": "1.0.0", "notes": "mine", "withdrawn": "bad", "mine": 1, "author": "new", "file": "a.byp"}));
+        assert_eq!(Value::Object(all), json!({"id": "a", "version": "1.0.0", "notes": "mine", "withdrawn": "bad", "mine": 1, "author": "new", "file": "a.blx"}));
     }
 
     #[test]

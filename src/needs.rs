@@ -108,13 +108,13 @@ pub fn tell(answer: &Answer, state: &State, down: bool, ui: &mut Ui, fixes: &mut
         let more = if all.len() > NAMED { format!("; and {} more", all.len() - NAMED) } else { String::new() };
         ui.step(if stops { Dot::Bad } else { Dot::Care }, "Fits", &format!("{id}: {}{more}", words.join("; ")));
         if stops && down {
-            fixes.insert(0, (format!("{id} stops PHP on this panel, so every page is down. Without it the panel opens; its settings and data stay."), format!("byp off {id}")));
+            fixes.insert(0, (format!("{id} stops PHP on this panel, so every page is down. Without it the panel opens; its settings and data stay."), format!("blx off {id}")));
         } else if stops {
-            fixes.push((format!("PHP cannot load a part of {id} here. Until there is a newer version, it is safer off."), format!("byp off {id}")));
+            fixes.push((format!("PHP cannot load a part of {id} here. Until there is a newer version, it is safer off."), format!("blx off {id}")));
         } else if down && !known {
-            fixes.insert(0, (format!("{id} uses something this panel does not have, so it is the first to try."), format!("byp off {id}")));
+            fixes.insert(0, (format!("{id} uses something this panel does not have, so it is the first to try."), format!("blx off {id}")));
         } else {
-            fixes.push((format!("{id} uses something this panel does not have, so a part of it does not work. The panel and the others go on. A newer version of it may fit."), format!("byp update {id}")));
+            fixes.push((format!("{id} uses something this panel does not have, so a part of it does not work. The panel and the others go on. A newer version of it may fit."), format!("blx update {id}")));
         }
         unfit.push(json!({"id": id, "version": state.extensions.get(id).map(|e| &e.manifest.version), "stops": stops, "parts": all.iter().take(20).map(|g| g.words()).collect::<Vec<_>>()}));
     }
@@ -142,7 +142,7 @@ mod tests {
         let answer = Answer { panel: "2.1.0".into(), php: "8.5.0".into(), gone: vec![gone("method", "A::b", "is gone", ""), gone("load", "X\\Y", "no", "")] };
         let (mut ui, mut fixes) = (Ui::new(true, false), Vec::new());
         let unfit = tell(&answer, &State::default(), true, &mut ui, &mut fixes);
-        assert_eq!(fixes[0].1, "byp off x");
+        assert_eq!(fixes[0].1, "blx off x");
         assert_eq!(unfit[0]["stops"], true);
         assert!(unfit[0]["parts"][0].as_str().unwrap().starts_with("PHP cannot load"));
     }
@@ -150,8 +150,8 @@ mod tests {
     #[test]
     fn on_a_dead_panel_the_one_that_does_not_fit_is_tried_first() {
         let answer = Answer { panel: "2.1.0".into(), php: "8.5.0".into(), gone: vec![gone("class", "A", "is gone", "")] };
-        for (down, first) in [(true, "byp off x"), (false, "byp doctor --find")] {
-            let (mut ui, mut fixes) = (Ui::new(true, false), vec![(String::new(), "byp doctor --find".to_string())]);
+        for (down, first) in [(true, "blx off x"), (false, "blx doctor --find")] {
+            let (mut ui, mut fixes) = (Ui::new(true, false), vec![(String::new(), "blx doctor --find".to_string())]);
             tell(&answer, &State::default(), down, &mut ui, &mut fixes);
             assert_eq!((fixes.len(), fixes[0].1.as_str()), (2, first));
         }
@@ -161,7 +161,7 @@ mod tests {
     fn the_known_panel_is_the_one_byp_was_tried_with() {
         let known: Value = serde_json::from_str(KNOWN).unwrap();
         assert!(known["panel"].as_str().unwrap().starts_with(crate::panel::TRIED));
-        assert_eq!(known["panel"].as_str().unwrap(), crate::v1::newest_tried(), "byp move goes to the panel everything was tried on");
+        assert_eq!(known["panel"].as_str().unwrap(), crate::v1::newest_tried(), "blx move goes to the panel everything was tried on");
         for part in ["columns", "routes", "modules", "places", "classes", "outside"] {
             assert!(known[part].as_object().map_or_else(|| known[part].as_array().unwrap().len(), serde_json::Map::len) > 5, "{part}");
         }

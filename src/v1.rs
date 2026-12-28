@@ -1,4 +1,4 @@
-//! What byp reads in a panel, 1.x or 2.x, before and after it moves. None of this changes anything.
+//! What blx reads in a panel, 1.x or 2.x, before and after it moves. None of this changes anything.
 
 use crate::directory::{newer, read};
 use crate::package::{hex, plain};
@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
-/// The releases byp knows, with the checksum of each. The first is the newest 2.x it was tried with.
+/// The releases blx knows, with the checksum of each. The first is the newest 2.x it was tried with.
 const KNOWN: &[(&str, &str)] = &[
     ("2.0.0", "54f265d39621602fd1135ce0498e173b4546102ec255b875102d6455c956c175"),
     ("1.15.3", "0d15913f352ff66c050a81487c2c4cf9790a23dba12fd64cc9d3fec4ded68935"),
@@ -63,7 +63,7 @@ $run = function (array $names, array $extra, ?string $name = null) use ($c) {
   foreach (['ca' => PDO::MYSQL_ATTR_SSL_CA, 'cert' => PDO::MYSQL_ATTR_SSL_CERT, 'key' => PDO::MYSQL_ATTR_SSL_KEY] as $k => $a) if (!empty($o[$a])) $tls[] = "--ssl-$k=".$o[$a];
   if ($maria && !$tls) $tls = ['--skip-ssl-verify-server-cert'];
   if (!$maria && str_contains($names[0], 'dump')) { $extra[] = '--set-gtid-purged=OFF'; if (preg_match('/Ver (8|9)/', $says)) $extra[] = '--column-statistics=0'; }
-  $p = proc_open([$bin, '--no-defaults', ...$tls, ...$to, '--user='.$c['username'], ...$extra, $name ?? $c['database']], [STDIN, STDOUT, STDERR], $pipes, null, ['MYSQL_PWD' => (string) $c['password'], 'PATH' => getenv('PATH'), 'BYP_MOVE' => (string) getenv('BYP_MOVE')]);
+  $p = proc_open([$bin, '--no-defaults', ...$tls, ...$to, '--user='.$c['username'], ...$extra, $name ?? $c['database']], [STDIN, STDOUT, STDERR], $pipes, null, ['MYSQL_PWD' => (string) $c['password'], 'PATH' => getenv('PATH'), 'BLX_MOVE' => (string) getenv('BLX_MOVE')]);
   return proc_close($p);
 };
 $key = (string) config('app.key'); $key = str_starts_with($key, 'base64:') ? base64_decode(substr($key, 7)) : $key;
@@ -220,7 +220,7 @@ fn told<T: for<'a> Deserialize<'a>>(panel: &Panel, code: &str, input: &[u8]) -> 
     // A warning of PHP can stand in front of the answer.
     let text = String::from_utf8_lossy(&got).into_owned();
     let start = text.find(['{', '[']).unwrap_or(0);
-    serde_json::from_str(&text[start..]).map_err(|e| format!("the panel gave an answer byp does not understand: {}", plain(&e.to_string())))
+    serde_json::from_str(&text[start..]).map_err(|e| format!("the panel gave an answer blx does not understand: {}", plain(&e.to_string())))
 }
 
 pub fn seen(panel: &Panel) -> Result<Seen, String> {
@@ -295,7 +295,7 @@ impl Seen {
             all.push(stop("Keys", "there is no APP_KEY in .env. Without it nothing stored in secret can be read. Put the key back first.".into()));
         }
         if !self.database.prefix.is_empty() {
-            all.push(stop("Database", "its tables have a prefix (DB_PREFIX), which byp move was not made for.".into()));
+            all.push(stop("Database", "its tables have a prefix (DB_PREFIX), which blx move was not made for.".into()));
         }
         if !begun.is_empty() {
             all.push(stop("Database", format!("2.x was already begun on this database ({}). Load a copy from before that first.", some(&begun, 1))));
@@ -386,13 +386,13 @@ fn newest(releases: &[Release]) -> Option<String> {
     numbers.filter(|v| v.starts_with("2.") && !v.contains('-')).reduce(|a, b| if newer(&b, &a) { b } else { a })
 }
 
-/// The version to move to: the one asked for, or the newest 2.x. Without an answer from GitHub it is the newest byp knows.
+/// The version to move to: the one asked for, or the newest 2.x. Without an answer from GitHub it is the newest blx knows.
 pub fn target(wanted: Option<&str>) -> Result<(String, bool), String> {
     let known = |v: &str| KNOWN.iter().any(|(n, _)| *n == v);
     if let Some(wanted) = wanted {
         let wanted = plain(wanted.trim_start_matches('v'));
         if !wanted.starts_with("2.") || !wanted.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)) {
-            return Err(format!("{wanted} is no version of panel 2. For example: byp move --to 2.0.0"));
+            return Err(format!("{wanted} is no version of panel 2. For example: blx move --to 2.0.0"));
         }
         let tried = known(&wanted);
         return Ok((wanted, tried));
@@ -403,15 +403,15 @@ pub fn target(wanted: Option<&str>) -> Result<(String, bool), String> {
     Ok((version, tried))
 }
 
-/// The release of the panel as its makers put it on GitHub. The checksum byp knows counts; for a version it does not know, the one GitHub names.
+/// The release of the panel as its makers put it on GitHub. The checksum blx knows counts; for a version it does not know, the one GitHub names.
 pub fn archive(version: &str) -> Result<Vec<u8>, String> {
     let want = match KNOWN.iter().find(|(v, _)| *v == version) {
         Some((_, sum)) => (*sum).to_string(),
         None => {
             let said = read(&format!("{API}/tags/v{version}"), 5 << 20).map_err(|why| if why.contains("404") { format!("There is no panel {version}.") } else { why })?;
-            let release: Release = serde_json::from_slice(&said).map_err(|_| "GitHub gave an answer byp does not understand. Try again later.".to_string())?;
+            let release: Release = serde_json::from_slice(&said).map_err(|_| "GitHub gave an answer blx does not understand. Try again later.".to_string())?;
             let sum = release.assets.into_iter().find(|a| a.name == "panel.tar.gz").and_then(|a| a.digest).and_then(|d| d.strip_prefix("sha256:").map(str::to_lowercase));
-            sum.ok_or(format!("GitHub names no checksum for panel {version}, so byp does not take it."))?
+            sum.ok_or(format!("GitHub names no checksum for panel {version}, so blx does not take it."))?
         }
     };
     let bytes = read(&format!("https://github.com/pterodactyl/panel/releases/download/v{version}/panel.tar.gz"), MOST)?;

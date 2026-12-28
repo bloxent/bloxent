@@ -33,7 +33,7 @@ struct Setup {
 /// With --name, before anything else is done.
 pub fn call(name: &str) -> Result<(), String> {
     if !crate::package::valid_id(name) || name.len() > 30 {
-        return Err("--name has small letters, digits and hyphens and starts with a letter, for example: byp lab --name second --port 58310".into());
+        return Err("--name has small letters, digits and hyphens and starts with a letter, for example: blx lab --name second --port 58310".into());
     }
     let _ = NAME.set(name.into());
     Ok(())
@@ -62,7 +62,7 @@ fn folder() -> PathBuf {
 
 /// How it is written on the line, for what is said to do next.
 fn line(words: &str) -> String {
-    name().map_or(format!("byp {words}"), |name| format!("byp {words} --name {name}"))
+    name().map_or(format!("blx {words}"), |name| format!("blx {words} --name {name}"))
 }
 
 impl Setup {
@@ -73,13 +73,13 @@ impl Setup {
         }
         let mut setup = old.unwrap_or(Setup { port: PORT, memory: MEMORY.into(), cpus: CPUS.into() });
         if let Some(port) = &wish.port {
-            setup.port = port.parse().ok().filter(|p| *p >= 1024).ok_or("--port is a number from 1024 to 65535, for example: byp lab --port 58310")?;
+            setup.port = port.parse().ok().filter(|p| *p >= 1024).ok_or("--port is a number from 1024 to 65535, for example: blx lab --port 58310")?;
         }
         if let Some(memory) = &wish.memory {
-            setup.memory = size(memory).ok_or("--memory is what the panel may take at most, 512m or more, for example: byp lab --memory 2g")?;
+            setup.memory = size(memory).ok_or("--memory is what the panel may take at most, 512m or more, for example: blx lab --memory 2g")?;
         }
         if let Some(cpus) = &wish.cpus {
-            setup.cpus = cpus.parse::<f64>().ok().filter(|n| (0.5..=64.0).contains(n)).map(|n| n.to_string()).ok_or("--cpus is how many processors it may use at most, for example: byp lab --cpus 1.5")?;
+            setup.cpus = cpus.parse::<f64>().ok().filter(|n| (0.5..=64.0).contains(n)).map(|n| n.to_string()).ok_or("--cpus is how many processors it may use at most, for example: blx lab --cpus 1.5")?;
         }
         Ok(setup)
     }
@@ -101,7 +101,7 @@ fn key() -> Result<String, String> {
     }
     // Its database only opens with the password it was made with.
     if there() {
-        return Err(format!("There is a practice panel already, made with sudo or by another user, and its password is not in your folder. Use byp the way you did then, or remove that panel with everything in it: {}", line("lab remove")));
+        return Err(format!("There is a practice panel already, made with sudo or by another user, and its password is not in your folder. Use blx the way you did then, or remove that panel with everything in it: {}", line("lab remove")));
     }
     let mut bytes = [0u8; 12];
     getrandom::fill(&mut bytes).map_err(|e| format!("No password could be made: {e}."))?;
@@ -134,7 +134,7 @@ fn there() -> bool {
     !parts(&["ps", "-a"]).is_empty() || !parts(&["volume", "ls"]).is_empty()
 }
 
-/// What byp itself kept about it. The folder of the first one also holds those of the others with their passwords, so only its own files go.
+/// What blx itself kept about it. The folder of the first one also holds those of the others with their passwords, so only its own files go.
 fn tidy(folder: &Path) {
     for file in ["key", "compose.yml", "seed.php", "setup.json"] {
         let _ = std::fs::remove_file(folder.join(file));
@@ -174,7 +174,7 @@ pub fn run(ui: &mut Ui, word: Option<&str>, wish: &Wish) -> Result<Value, String
     match word {
         None | Some("stop") => {}
         Some("remove") => return remove(ui, wish.yes),
-        Some(_) => return Err("There is byp lab, byp lab stop and byp lab remove.".into()),
+        Some(_) => return Err("There is blx lab, blx lab stop and blx lab remove.".into()),
     }
     let setup = Setup::read(wish)?;
     if word == Some("stop") && !there() {
@@ -218,18 +218,18 @@ pub fn run(ui: &mut Ui, word: Option<&str>, wish: &Wish) -> Result<Value, String
     Ok(json!({"running": true, "address": address, "panel": place, "user": "lab"}))
 }
 
-/// `byp help lab`.
+/// `blx help lab`.
 pub fn help() -> &'static str {
     "A panel to build on, on this machine and only for it. It needs Docker.\n
-  byp lab                     Start it. The first time takes a few minutes, later some seconds
-  byp lab stop                Stop it. Everything in it is kept
-  byp lab remove              Take it away, with its database and everything in it. Asks first
-  byp dev --lab               Work on an extension with it: installed again after every save\n
+  blx lab                     Start it. The first time takes a few minutes, later some seconds
+  blx lab stop                Stop it. Everything in it is kept
+  blx lab remove              Take it away, with its database and everything in it. Asks first
+  blx dev --lab               Work on an extension with it: installed again after every save\n
   --port <number>             Its address is http://localhost:<number>. Without a word 58300
   --memory <size>             What the panel may take at most: 512m or more. Without a word 1g
   --cpus <number>             How many processors it may use at most. Without a word 2
   --name <name>               A second one beside the first. It needs a port of its own, and its name
-                              every time: byp lab --name second --port 58310, byp dev --lab --name second\n
+                              every time: blx lab --name second --port 58310, blx dev --lab --name second\n
 What you say once is kept for the next start.\n"
 }
 

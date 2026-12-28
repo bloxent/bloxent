@@ -1,15 +1,15 @@
 #!/bin/sh
-# byp as root on a machine: code of the panel, of an extension or of somebody's project must not get root's rights.
-# Works on invented folders inside a test panel's Linux. Usage: sh bench/rights.sh <byp for linux> [project]
+# blx as root on a machine: code of the panel, of an extension or of somebody's project must not get root's rights.
+# Works on invented folders inside a test panel's Linux. Usage: sh bench/rights.sh <blx for linux> [project]
 set -eu
-byp=$1
+blx=$1
 box=${2:-byteprint-bench}-panel-1
 export MSYS_NO_PATHCONV=1
 docker cp "$byp" "$box:/tmp/byp-rights" >/dev/null
 docker exec -i -u 0 "$box" sh <<'X'
 command -v expect >/dev/null || apk add -q expect
-export BYP_HOME=/tmp/rights/home
-byp=/tmp/byp-rights
+export BLX_HOME=/tmp/rights/home
+blx=/tmp/byp-rights
 bad=0
 ok() { if [ "$1" = 0 ]; then echo "ok   $2"; else echo "FAIL $2"; bad=1; fi; }
 rm -rf /tmp/rights; mkdir -p /tmp/rights/panel /tmp/rights/victim/cache /tmp/rights/bin; cd /tmp/rights

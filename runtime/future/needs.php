@@ -1,12 +1,12 @@
 <?php
-// What extensions ask of the panel and of Wings, and whether they still get it. byp doctor, the inventory and the nightly check use this one file.
+// What extensions ask of the panel and of Wings, and whether they still get it. blx doctor, the inventory and the nightly check use this one file.
 //   php needs.php facts [<needs.json>]              what this panel has: classes, columns, addresses, SDK, places. Kept in kit/panel.json as the last panel all was tried on
 //   php needs.php read - <folder>...                what the extensions in these folders use, as far as this panel has it, with where
 //   php needs.php check <facts.json> <needs.json>   of such a list, what this panel does not have any more
 //   php needs.php wings <old> <new> <needs.json>    two folders with the source of Wings: which of its addresses and answers are gone
 //   php needs.php doctor <facts.json> [<id>...]     for the extensions that are on: what is gone, and which class PHP refuses to load
 //   php needs.php load <id,id> [<class to skip>...] loads every class of these extensions (doctor starts it as a process of its own)
-// Instead of <facts.json> a dash: byp hands them over behind the end of this file.
+// Instead of <facts.json> a dash: blx hands them over behind the end of this file.
 // Runs in the folder of a panel, with its extensions off. It reads and never changes anything.
 declare(strict_types=1);
 
@@ -1012,7 +1012,7 @@ $known = function (string $file): ?array {
 
     return json_decode($file === '-' ? explode("\n__halt_compiler();", $text)[1] ?? '' : $text, true) ?: null;
 };
-// The names that Byteprint gives back for all.
+// The names that Bloxent gives back for all.
 $bridge = config('extensions.directory').'/byteprint/src/Bridge.php';
 if (is_file($bridge) && ! class_exists('Byteprint\Admin\Bridge', false)) {
     require_once $bridge;

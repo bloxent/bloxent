@@ -1,14 +1,14 @@
-# Working on Byteprint
+# Working on Bloxent
 
 People and AI assistants follow the same rules. `AGENTS.md` points here.
 
 ## What it is
 
-Byteprint is for Pterodactyl v2 what Blueprint is for v1: **the tool people build with**. A theme made with it can
+Bloxent is for Pterodactyl v2 what Blueprint is for v1: **the tool people build with**. A theme made with it can
 rebuild the whole panel, not only its colours. We build the tool. Extensions and themes are made by the people who
 use it; what is in `extensions/` and `bench/` is a sample or a test.
 
-**The look of the panel is not ours.** Nothing Byteprint installs by itself changes a colour, a page or a menu, apart
+**The look of the panel is not ours.** Nothing Bloxent installs by itself changes a colour, a page or a menu, apart
 from its own entry under Admin.
 
 ## What must stay true
@@ -16,7 +16,7 @@ from its own entry under Admin.
 1. **The panel never ends worse than it was.** Every change: check, save a way back, change, look at the
    panel, go back if it is worse. A new command that changes something goes through `store.begin` and
    `Look`.
-2. **Only the panel's own commands.** Never edit a panel file and never write to its database directly. The one file `byp` leaves there itself is its note about a database that is being put back.
+2. **Only the panel's own commands.** Never edit a panel file and never write to its database directly. The one file `blx` leaves there itself is its note about a database that is being put back.
 3. **Nothing counts as done until it ran on a real v2 panel** (`bench/`).
 4. **Only what is really there.** No invented SDK functions, numbers, ratings or extensions.
 5. **Owners first.** One obvious command, plain words, and every error names the next step.
@@ -30,7 +30,7 @@ from its own entry under Admin.
 - Colours in the terminal: raspberry and pink for the logo and commands, mint, apricot and coral only for
   state. The values live in `src/ui.rs`, nowhere else.
 - State is a small dot. No boxes around icons, no gradients, no cross shapes, no emoji.
-- "by Zrzur" in small text. Byteprint has its own logo and never uses the Zrzur one.
+- "by Zrzur" in small text. Bloxent has its own logo and never uses the Zrzur one.
 - Nothing is copied from other projects' websites, texts or art.
 
 ## Code
@@ -49,13 +49,13 @@ from its own entry under Admin.
     cargo test && cargo clippy --all-targets
     bench/up.sh                                   # a real panel in Docker, for tests only
     BENCH=byteprint-bench2 PORT=58201 bench/up.sh # a second one, to run two parts at once
-    python bench/e2e.py <byp> safety              # also: data, setup, build, themes, admin, conf, conf2, v1, tutorial, recipes, owners
-    python bench/lists.py <byp>                   # extension lists; needs no panel
-    python bench/parts.py <byp> <new folder>      # all 78 parts taken into one theme still build
+    python bench/e2e.py <blx> safety              # also: data, setup, build, themes, admin, conf, conf2, v1, tutorial, recipes, owners
+    python bench/lists.py <blx>                   # extension lists; needs no panel
+    python bench/parts.py <blx> <new folder>      # all 78 parts taken into one theme still build
     sh bench/linux.sh                             # install line, menu and a panel without Docker
 
-`docker exec -i -u nginx <panel> php < bench/store.php` tries the page Byteprint; `log.php`, `health.php` and `jobs.php` beside it try the log, Health and the
-shared work. `sh bench/rights.sh <byp for Linux>` proves that root's rights stay with root. Each part takes one to two minutes. The bench panels hold invented data only.
+`docker exec -i -u nginx <panel> php < bench/store.php` tries the page Bloxent; `log.php`, `health.php` and `jobs.php` beside it try the log, Health and the
+shared work. `sh bench/rights.sh <blx for Linux>` proves that root's rights stay with root. Each part takes one to two minutes. The bench panels hold invented data only.
 
 ## When the panel gets a new version
 
@@ -63,13 +63,13 @@ shared work. `sh bench/rights.sh <byp for Linux>` proves that root's rights stay
 (`kit/README.md`), update `kit/parts.json`, run `bench/parts.py`. The unit test says when a part has no description.
 
 What extensions use of the panel and of Wings is read out of their files by `runtime/future/needs.php`, and compared with `kit/panel.json`,
-the panel everything was last tried on. `byp doctor` does the same on an owner's panel.
+the panel everything was last tried on. `blx doctor` does the same on an owner's panel.
 
     BENCH=byteprint-bench bench/needs.sh <folder with extensions> needs.json   # the inventory: every class, method, column, address, place, with where
     BENCH=byteprint-bench bench/needs.sh --known needs.json                    # this panel is the tried one now: writes kit/panel.json
     bench/next.sh read <folder>                                                # published extensions against the source of the next panel
 
-`byp move` goes to that panel too: put its checksum first in `KNOWN` of `src/v1.rs`, and its new migrations into `src/migrations-2.txt`. A unit
+`blx move` goes to that panel too: put its checksum first in `KNOWN` of `src/v1.rs`, and its new migrations into `src/migrations-2.txt`. A unit
 test compares the two.
 
 Write `kit/panel.json` on a fresh panel without extensions, or their own tables end up in it. `next-panel.yml` runs `bench/next.sh` every
@@ -82,7 +82,7 @@ night and keeps one issue, "The next panel". When that issue names something:
 ## Release files
 
     sh build-linux.sh x86_64 && sh build-linux.sh aarch64
-    python make-release.py <byp>
+    python make-release.py <blx>
 
 This fills `release/` with the programs, checksums, install script, list and packages. Publishing them
 is a decision of the maintainer.

@@ -1,4 +1,4 @@
-//! `byp sdk`: what the panel gives an extension, read out of its own kit. Nothing is written down twice, so nothing here can be out of date.
+//! `blx sdk`: what the panel gives an extension, read out of its own kit. Nothing is written down twice, so nothing here can be out of date.
 
 use crate::package::plain;
 use crate::project;
@@ -198,13 +198,13 @@ pub fn run(ui: &Ui, word: Option<&str>) -> Result<Value, String> {
         }
         // The names of the API and of themes are many, so without a word they are only counted.
         if word.is_empty() && *module != "@pterodactyl/sdk" {
-            ui.line(&format!("{} {}", ui.bold(module), ui.soft(&format!("{title}: {} names. byp sdk <word> looks there too", all.len()))));
+            ui.line(&format!("{} {}", ui.bold(module), ui.soft(&format!("{title}: {} names. blx sdk <word> looks there too", all.len()))));
             continue;
         }
         found.extend(fits.into_iter().map(|(name, place)| (*module, name.clone(), place.clone())));
     }
     if found.is_empty() {
-        return Err(format!("The panel has nothing called {} for extensions. See everything: byp sdk", plain(word)));
+        return Err(format!("The panel has nothing called {} for extensions. See everything: blx sdk", plain(word)));
     }
     let whole = !word.is_empty() && found.len() <= 4;
     let mut module = "";
@@ -232,7 +232,7 @@ pub fn run(ui: &Ui, word: Option<&str>) -> Result<Value, String> {
     }
     if !whole {
         ui.line("");
-        ui.line(&format!("One of them with its types: {}", ui.cmd("byp sdk Card")));
+        ui.line(&format!("One of them with its types: {}", ui.cmd("blx sdk Card")));
     }
     Ok(json!({"found": data}))
 }

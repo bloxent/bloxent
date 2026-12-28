@@ -3,7 +3,7 @@ import SignInLayout from './views/SignInLayout';
 
 /**
  * Every part of the panel this theme draws itself. A part that is not here keeps the panel's own look.
- * See them all: byp parts. Bring one here to change it: byp take <part>.
+ * See them all: blx parts. Bring one here to change it: blx take <part>.
  */
 export const parts: ThemeViews = {
     // The frame around everything. The sidebar shows the menu of every area, so the areas only place their page.
@@ -18,5 +18,5 @@ export const parts: ThemeViews = {
     'page.server.console': lazyView(() => import('./views/ConsolePage')),
     'server.stats': lazyView(() => import('./views/ServerNumbers')),
     'app.search': lazyView(() => import('./views/SearchBox')),
-    // byp take adds lines above this one.
+    // blx take adds lines above this one.
 };
