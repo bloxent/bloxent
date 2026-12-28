@@ -1201,6 +1201,22 @@ done"#;
         text.lines().filter_map(|l| l.split_once(' ')).map(|(id, phase)| (id.to_string(), phase.trim().to_string())).collect()
     }
 
+    /// Where each extension that does not start fell over: its own file and the line. The panel only keeps the message, so it is started once more
+    /// with somebody listening. Of a fault inside the panel it is the place in the extension that led there.
+    pub fn faults(&self) -> BTreeMap<String, (String, u64)> {
+        const LISTEN: &str = r#"require 'vendor/autoload.php'; $app = require 'bootstrap/app.php'; $seen = [];
+$app['events']->listen(Pterodactyl\Events\Extensions\ExtensionLoadFailed::class, function ($event) use (&$seen) {
+  $top = realpath(getcwd().'/extensions/'.$event->identifier).'/'; $wrong = $event->exception;
+  for (; $wrong; $wrong = $wrong->getPrevious()) foreach ([['file' => $wrong->getFile(), 'line' => $wrong->getLine()], ...$wrong->getTrace()] as $at)
+    if (isset($at['file'], $at['line']) && str_starts_with($at['file'], $top) && ! str_starts_with($at['file'], $top.'vendor/')) { $seen[$event->identifier] ??= [substr($at['file'], strlen($top)), $at['line']]; }
+});
+try { $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); } catch (Throwable) {}
+echo "\n", json_encode($seen, JSON_INVALID_UTF8_SUBSTITUTE | JSON_FORCE_OBJECT);"#;
+        let said = self.read("exec php -d display_errors=stderr -r \"$1\"", &[LISTEN], &[], false).ok().map(|o| o.text()).unwrap_or_default();
+        let all: serde_json::Value = said.lines().last().and_then(|line| serde_json::from_str(line).ok()).unwrap_or_default();
+        all.as_object().into_iter().flatten().filter_map(|(id, at)| Some((id.clone(), (package::plain(at["0"].as_str().or(at[0].as_str())?), at["1"].as_u64().or(at[1].as_u64())?)))).collect()
+    }
+
     /// Which of these tables are in the panel's database.
     pub fn tables(&self, names: &[String]) -> Result<Vec<String>, String> {
         if names.is_empty() {

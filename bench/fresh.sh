@@ -13,9 +13,9 @@ echo "$(. /etc/os-release; echo "$PRETTY_NAME"), $(uname -m)"
 docker compose up -d --wait --quiet-pull && docker compose exec -T panel php artisan migrate --seed --force >/tmp/out 2>&1 || { tail -20 /tmp/out; exit 1; }
 for _ in $(seq 60); do up && break; sleep 1; done; up; ok $? "a new panel answers"
 # The files of this release, with a list that has the published extensions too: that is what the plain line brings to people.
-rm -rf /tmp/release && cp -r ../release /tmp/release && curl -fsSL https://raw.githubusercontent.com/byteprinthq/list/main/list.json | python3 -c '
-import json, sys
-mine, all = json.load(open("/tmp/release/list.json")), json.load(sys.stdin)["extensions"]
+rm -rf /tmp/release && cp -r ../release /tmp/release && curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /tmp/public-list.json https://raw.githubusercontent.com/byteprinthq/list/main/list.json && python3 -c '
+import json
+mine, all = json.load(open("/tmp/release/list.json")), json.load(open("/tmp/public-list.json"))["extensions"]
 have = {one["id"] for one in mine["extensions"]}
 mine["extensions"] += [one for one in all if one["id"] not in have]
 json.dump(mine, open("/tmp/release/list.json", "w"))

@@ -4,6 +4,8 @@ namespace Byteprint\Runtime\__NS__;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
+use Pterodactyl\Models\Server;
+use Pterodactyl\Models\User;
 use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Pterodactyl\Services\Extensions\ExtensionSettings;
 
@@ -81,6 +83,39 @@ class Library
     public function dropTables(): void
     {
         app('migrator')->reset([$this->folder.'/database/migrations']);
+    }
+
+    // Words in the language of the reader
+
+    /** The words behind $key in the files of data.languages. In them, :name is filled in from $values. */
+    public function say(string $key, array $values = []): string
+    {
+        $text = __('ext-'.$this->id.'::ui.'.$key, $values);
+
+        return is_string($text) ? $text : $key;
+    }
+
+    // Work that takes a while
+
+    /**
+     * Starts a job that others see. At a server it is null when somebody else works there right now.
+     * Report with progress(), and always end with done(), failed() or stopped().
+     */
+    public function job(string $title, ?Server $server = null, ?User $user = null, bool $alone = true, bool $cancel = false, int $quiet = 900): ?Job
+    {
+        return Jobs::start($title, $server, $user, $alone, $cancel, $quiet);
+    }
+
+    /** The job again, in a queued job for example. */
+    public function findJob(string $id): ?Job
+    {
+        return Jobs::find($id);
+    }
+
+    /** @return list<array{extension: string, title: string, since: ?int, job: ?string}> Who works at this server right now. */
+    public function working(Server $server): array
+    {
+        return Jobs::working($server);
     }
 
     // Messages on the extension's admin page

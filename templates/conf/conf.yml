@@ -29,6 +29,7 @@ data:
   directory: ""                   # files only your PHP can read
   public: "__data.public__"       # files everyone can open at {webroot/public}
   console: "__data.console__"     # commands and what runs by itself, see Console.yml in it
+  languages: "__data.languages__"   # your words in every language: en.yml, ar.yml, de.yml
 
 requests:
   views: "__requests.views__"     # more pages in HTML and PHP: view('{viewcontext}.name')

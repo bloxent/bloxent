@@ -2,6 +2,8 @@ import { createElement as h, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, PageContentBlock, Spinner, http, httpErrorToHuman, usePanelLocation } from '@pterodactyl/sdk';
 import Home from './home.js';
+import Health from './health.js';
+import Log from './log.js';
 import More from './more.js';
 import One, { isNewer } from './one.js';
 import { Build, History, Themes } from './rest.js';
@@ -9,7 +11,9 @@ import { Go, Icons, Open, Out, say } from './ui.js';
 import { Bar } from './work.js';
 import { direction, language, t } from './words.js';
 
-const tabs = { overview: Home, more: More, themes: Themes, history: History, build: Build };
+const tabs = { overview: Home, more: More, themes: Themes, history: History, health: Health, log: Log, build: Build };
+// These two are looked at when something is wrong, so they wait for nobody else.
+const alone = ['health', 'log'];
 const ask = (key, address, rest) => ({ queryKey: ['byteprint', key], queryFn: () => http.get(address).then((answer) => answer.data), ...rest });
 
 function Mark() {
@@ -71,7 +75,8 @@ export default function Page() {
             h('nav', { className: 'byp-tabs', 'aria-label': 'Byteprint', ref: row },
                 Object.keys(tabs).map((name) => h(Go, { key: name, to: name === 'overview' ? {} : { tab: name }, className: 'byp-tab', 'aria-current': tab === name && !id ? 'page' : undefined, 'data-on': lit === name ? '' : undefined }, t(`tab_${name}`))),
                 data.studio && h(Open, { path: data.studio.path, className: 'byp-tab' }, data.studio.label)),
-            error ? h(Alert, { type: 'danger' }, httpErrorToHuman(error)) : all.some((query) => query.isPending) ? h(Spinner, { centered: true }) : h('div', { key: id ?? tab, className: 'byp-view' }, h(Icons.Provider, { value: icons.data ?? (icons.isError ? {} : null) }, h(View, data))),
+            !id && alone.includes(tab) ? h('div', { key: tab, className: 'byp-view' }, h(View))
+                : error ? h(Alert, { type: 'danger' }, httpErrorToHuman(error)) : all.some((query) => query.isPending) ? h(Spinner, { centered: true }) : h('div', { key: id ?? tab, className: 'byp-view' }, h(Icons.Provider, { value: icons.data ?? (icons.isError ? {} : null) }, h(View, data))),
             h(Icons.Provider, { value: icons.data ?? (icons.isError ? {} : null) }, h(Bar)),
             h('footer', { className: 'byp-foot' }, h(Out, { to: 'https://zrzur.com' }, t('madeBy')), h(Out, { to: 'https://zrzur.cc/zrzur' }, t('help')))),
     );

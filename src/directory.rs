@@ -202,6 +202,14 @@ impl<R: Read> Read for Steady<R> {
     }
 }
 
+/// Seconds before a server that is busy for a moment is asked again.
+const PAUSES: [u64; 3] = [1, 3, 6];
+
+/// Answers that say "not now", in contrast to "no".
+fn is_for_now(code: u16) -> bool {
+    matches!(code, 408 | 429 | 500 | 502 | 503 | 504)
+}
+
 pub fn read(place: &str, most: u64) -> Result<Vec<u8>, String> {
     if place.starts_with("http://") && !is_here(place) {
         return Err("The address must use https.".into());
@@ -216,11 +224,24 @@ pub fn read(place: &str, most: u64) -> Result<Vec<u8>, String> {
             .timeout_connect(Some(Duration::from_secs(10)))
             .timeout_recv_response(Some(Duration::from_secs(30)))
             .timeout_per_read(Some(Duration::from_secs(30)))
+            .http_status_as_error(false)
             .build().into();
-        let answer = agent.get(place).call().map_err(|e| format!("{shown} could not be downloaded: {}.", plain(&e.to_string())))?;
-        if !answer.status().is_success() {
-            return Err(format!("{shown} could not be downloaded: the server answered {}.", answer.status().as_u16()));
-        }
+        let mut pauses = PAUSES.iter();
+        let answer = loop {
+            let answer = agent.get(place).call().map_err(|e| format!("{shown} could not be downloaded: {}.", plain(&e.to_string())))?;
+            let code = answer.status().as_u16();
+            if answer.status().is_success() {
+                break answer;
+            }
+            if !is_for_now(code) {
+                return Err(format!("{shown} could not be downloaded: the server answered {code}."));
+            }
+            let Some(pause) = pauses.next() else {
+                return Err(format!("{shown} could not be downloaded: the server answered {code}, {} times. It is busy or down at the moment. Try again in a few minutes.", PAUSES.len() + 1));
+            };
+            eprintln!("The server answered {code}. Trying again in {pause} s.");
+            std::thread::sleep(Duration::from_secs(*pause));
+        };
         let body = Steady { from: answer.into_body().into_reader(), window: WINDOW, least: LEAST, begun: Instant::now(), got: 0 };
         body.take(most + 1).read_to_end(&mut bytes).map_err(|e| format!("The download stopped: {}. Try again.", plain(&e.to_string())))?;
     } else {
@@ -383,6 +404,35 @@ mod tests {
 
     fn entry(version: &str, more: &str) -> String {
         format!(r#"{{"id":"a","version":"{version}","file":"a.byp","sha256":"00"{more}}}"#)
+    }
+
+    /// A server that gives these answers one after the other. Hands back its address and how often it was asked.
+    fn server(answers: &'static [u16]) -> (String, std::thread::JoinHandle<usize>) {
+        use std::io::Write;
+        let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let place = format!("http://{}/list.json", door.local_addr().unwrap());
+        let asked = std::thread::spawn(move || {
+            for code in answers {
+                let (mut line, _) = door.accept().unwrap();
+                let _ = line.read(&mut [0; 4096]);
+                write!(line, "HTTP/1.1 {code} X\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok").unwrap();
+            }
+            answers.len()
+        });
+        (place, asked)
+    }
+
+    #[test]
+    fn a_server_that_is_busy_for_a_moment_is_asked_again() {
+        let (place, asked) = server(&[503, 200]);
+        assert_eq!(read(&place, 100).unwrap(), b"ok");
+        assert_eq!(asked.join().unwrap(), 2);
+        let (place, asked) = server(&[404]);
+        assert!(read(&place, 100).unwrap_err().contains("the server answered 404."));
+        assert_eq!(asked.join().unwrap(), 1);
+        let (place, asked) = server(&[503, 502, 503, 503]);
+        assert!(read(&place, 100).unwrap_err().contains("answered 503, 4 times"));
+        assert_eq!(asked.join().unwrap(), 4);
     }
 
     #[test]

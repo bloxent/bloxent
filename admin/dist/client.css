@@ -204,3 +204,22 @@ details.byp-form-part { display: block; }
 .byp-rtl [data-part='title'] { padding-inline: 0 1rem; }
 .byp-long { max-height: 34rem; overflow-y: auto; }
 .byp-files .byp-row-text p.byp-dotted { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 0.5rem; }
+
+/* Health and the log. */
+.byp-health-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.byp-health-head h2 { display: flex; align-items: center; gap: 0.625rem; }
+.byp-check, .byp-entry { align-items: baseline; }
+.byp-check .byp-command { margin-top: 0.5rem; }
+.byp-number { flex: none; font-variant-numeric: tabular-nums; }
+.byp-picks { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.byp-pick { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.byp-pick select { height: 2.375rem; max-width: 100%; padding-inline: 0.625rem 2rem; font-size: 0.875rem; color: var(--foreground); background-color: var(--card); border: 1px solid var(--border); border-radius: calc(var(--byp-r) * 0.8); }
+.byp-entry-text { overflow-wrap: anywhere; }
+.byp-page .byp-row-text .byp-entry-text { display: block; }
+.byp-entry pre { max-height: 24rem; margin-top: 0.5rem; overflow: auto; font: 0.75rem/1.55 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.byp-older { align-self: center; }
+@media (max-width: 40rem) {
+    .byp-entry { flex-wrap: wrap; }
+    .byp-entry .byp-row-text { flex-basis: calc(100% - 2rem); }
+    .byp-pick, .byp-pick select { width: 100%; }
+}

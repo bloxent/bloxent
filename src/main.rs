@@ -19,10 +19,13 @@ mod needs;
 mod ops;
 mod package;
 mod panel;
+mod php;
 mod print;
 mod project;
 mod renew;
 mod site;
+mod sdk;
+mod slips;
 mod standin;
 mod still;
 mod store;
@@ -78,6 +81,9 @@ const BUILD: &[(&str, &str)] = &[
     ("parts [word]", "Every part of the panel you can rebuild or add to."),
     ("take <part>", "Copy a part of the panel into your theme, to change it."),
     ("lab", "Start a practice panel on this machine. Needs Docker."),
+    ("lab stop", "Stop it. Everything in it is kept."),
+    ("lab remove", "Take it away with everything in it. Asks first."),
+    ("sdk [word]", "What @pterodactyl/sdk gives your code, with its types."),
     ("build [folder]", "Install it once, as it is now."),
     ("dev [folder]", "Install it again after every save. Also: byp watch."),
     ("validate [file]", "Run the checks an install runs, without a panel."),
@@ -105,6 +111,10 @@ const FLAGS: &[(&str, &str)] = &[
     ("--only-tool", "With admin, the first time: no extensions and no theme."),
     ("--panel <where>", "A folder, or docker:NAME."),
     ("--lab", "Use the practice panel of byp lab."),
+    ("--name <name>", "With lab and --lab: another practice panel beside the first."),
+    ("--port <number>", "With lab: the port of its address, 58300 without a word."),
+    ("--memory <size>", "With lab: what the panel may take at most, for example 2g."),
+    ("--cpus <number>", "With lab: how many processors it may use at most."),
     ("--url <address>", "Where the panel opens, for the health check."),
     ("--directory <list>", "The extension list to use."),
     ("--type <kind>", "With search: theme or extension."),
@@ -179,6 +189,7 @@ fn main() -> ExitCode {
     let (mut ci, mut source, mut cut_off) = (false, None, false);
     let (mut look, mut to) = (false, None);
     let (mut all, mut json, mut no_color, mut help) = (false, false, false, false);
+    let (mut lab, mut name, mut wish) = (false, None::<String>, lab::Wish::default());
     let mut place = std::env::var("BYP_PANEL").ok();
     let mut url = std::env::var("BYP_URL").ok();
     let mut problem = None;
@@ -213,13 +224,13 @@ fn main() -> ExitCode {
             "--once" => once = true,
             "--look" => look = true,
             "--ci" => ci = true,
-            "--lab" => place = Some(lab::place()),
+            "--lab" => lab = true,
             "--remember" => remember = true,
             "--json" => json = true,
             "--no-color" => no_color = true,
             "--help" | "-h" => help = true,
             "--version" | "-V" => words.insert(0, "version".into()),
-            "--panel" | "--kit" | "--url" | "--directory" | "--template" | "--type" | "--source" | "--to" => {
+            "--panel" | "--kit" | "--url" | "--directory" | "--template" | "--type" | "--source" | "--to" | "--name" | "--port" | "--memory" | "--cpus" => {
                 value = value.or_else(|| args.next()).filter(|v| !v.starts_with("--"));
                 if value.is_none() {
                     problem = Some(format!("{flag} needs a value."));
@@ -227,6 +238,10 @@ fn main() -> ExitCode {
                 match flag.as_str() {
                     "--panel" => place = value,
                     "--to" => to = value,
+                    "--name" => name = value,
+                    "--port" => wish.port = value,
+                    "--memory" => wish.memory = value,
+                    "--cpus" => wish.cpus = value,
                     "--kit" => options.kit = value,
                     "--url" => url = value,
                     "--template" => template = value,
@@ -238,6 +253,12 @@ fn main() -> ExitCode {
             f if f.starts_with('-') => problem = Some(format!("Unknown option {}. See byp help.", package::plain(f))),
             _ => words.push(arg),
         }
+    }
+    if let Some(name) = &name && let Err(why) = lab::call(name) {
+        problem = problem.or(Some(why));
+    }
+    if lab {
+        place = Some(lab::place());
     }
     let mut ui = Ui::new(json, no_color);
     let command = words.first().cloned().unwrap_or_else(|| if menu::possible() && !json { "home".into() } else { "help".into() });
@@ -286,8 +307,8 @@ fn main() -> ExitCode {
         "create" => one("my-extension").map(|_| ()),
         "ready" => one("2.1.0").map(|_| ()),
         "take" => one("page.server.console").map(|_| ()),
-        "dev" | "package" | "validate" | "parts" | "lab" if rest.len() < 2 => Ok(()),
-        "dev" | "package" | "validate" | "parts" | "lab" => Err("One at a time, please.".into()),
+        "dev" | "package" | "validate" | "parts" | "lab" | "sdk" if rest.len() < 2 => Ok(()),
+        "dev" | "package" | "validate" | "parts" | "lab" | "sdk" => Err("One at a time, please.".into()),
         "theme" if rest.len() < 2 => Ok(()),
         "theme" => Err("One at a time, please.".into()),
         "kit" if rest.len() < 2 && rest.first().is_none_or(|w| w != "save") => Ok(()),
@@ -314,6 +335,10 @@ fn main() -> ExitCode {
     }
     if command == "help" && rest.first().is_some_and(|w| w == "conf") {
         print!("{}", dev::conf_help());
+        return ExitCode::SUCCESS;
+    }
+    if command == "help" && rest.first().is_some_and(|w| w == "lab") {
+        print!("{}", lab::help());
         return ExitCode::SUCCESS;
     }
     if command == "completions" {
@@ -383,7 +408,8 @@ fn main() -> ExitCode {
         "convert" => convert::run(&mut ui, here),
         "move" => moving::run(&mut ui, rest.first().map(String::as_str), place.as_deref(), url, &moving::Wish { look: look || options.dry_run, yes: options.yes, to }),
         "parts" => project::parts(&ui, rest.first().map(String::as_str)),
-        "lab" => lab::run(&mut ui, rest.first().map(String::as_str)),
+        "lab" => lab::run(&mut ui, rest.first().map(String::as_str), &lab::Wish { yes: options.yes, ..wish }),
+        "sdk" => sdk::run(&ui, rest.first().map(String::as_str)),
         "take" => project::take(&mut ui, here),
         "package" => dev::package(&mut ui, here),
         "admin" if !rest.is_empty() => admin::save(&mut ui, here),

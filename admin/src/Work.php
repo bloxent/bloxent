@@ -40,12 +40,12 @@ class Work
     public function get(Request $request, string $id): JsonResponse
     {
         return $this->answer($request, 'get', $id, function () use ($request, $id): array {
-            $one = $this->shelf->entry($id) ?? throw new Refused('gone');
+            $one = $this->shelf->entry($id) ?? throw new Refused($this->shelf->read()['why'] === 'away' ? 'away' : 'gone');
             if ($request->filled('version') && $request->string('version')->value() !== $one['version']) {
                 throw new Refused('other');
             }
 
-            return $this->take($one);
+            return $this->take($one, agreed: $request->boolean('author'));
         });
     }
 
@@ -68,7 +68,12 @@ class Work
             }
         }
 
-        return $this->answer($request, 'file', null, fn (): array => $this->install($path, $this->read($path)));
+        return $this->answer($request, 'file', null, function () use ($request, $path): array {
+            $new = $this->read($path);
+            $this->sameAuthor($new, $request->boolean('author'));
+
+            return $this->install($path, $new);
+        });
     }
 
     /** The version before. */
@@ -105,7 +110,7 @@ class Work
     }
 
     /** @return array<string, mixed> one entry of the list, with what it needs, those first */
-    public function take(array $one, int $deep = 0): array
+    public function take(array $one, int $deep = 0, bool $agreed = false): array
     {
         $file = $this->shelf->package($one);
         try {
@@ -113,6 +118,7 @@ class Work
             if ($manifest->id !== $one['id'] || $manifest->version !== $one['version']) {
                 throw new Refused('checksum');
             }
+            $this->sameAuthor($manifest, $agreed);
             $brought = [];
             foreach ($manifest->dependencies() as $id => $_) {
                 if ($deep < 4 && ! $this->extensions->discovered()->has($id) && ($other = $this->shelf->entry($id)) !== null) {
@@ -124,6 +130,27 @@ class Work
         } finally {
             @unlink($file);
         }
+    }
+
+    /** Two people can choose the same name. What one of them made is not replaced by the other's before somebody says so. */
+    private function sameAuthor(ExtensionManifest $new, bool $agreed): void
+    {
+        $other = $this->otherAuthor($new);
+        if ($other !== null && ! $agreed) {
+            throw new Refused('author', null, ['installed' => $other['installed'], 'offered' => $other['offered']]);
+        }
+    }
+
+    /** @return array{installed: ?string, offered: ?string}|null who made each, when that is not the same */
+    private function otherAuthor(ExtensionManifest $new): ?array
+    {
+        $old = $this->extensions->discovered()->get($new->id);
+        $who = fn (?string $author): ?string => trim((string) $author) === '' ? null : mb_substr(trim((string) $author), 0, 80);
+        if ($old === null || mb_strtolower((string) $who($old->author)) === mb_strtolower((string) $who($new->author))) {
+            return null;
+        }
+
+        return ['installed' => $who($old->author), 'offered' => $who($new->author)];
     }
 
     private function read(string $path): ExtensionManifest
@@ -141,6 +168,7 @@ class Work
         return [
             'id' => $one->id, 'name' => $one->name, 'version' => $one->version, 'author' => $one->author, 'description' => $one->description, 'theme' => $one->isTheme(),
             'here' => $here?->version,
+            'other' => $this->otherAuthor($one),
             'needs' => array_values(array_filter(array_keys($one->dependencies()), fn (string $id): bool => ! $this->extensions->configuredEnabled()->has($id))),
             // The same file the list names: nobody changed it on the way.
             'known' => $offered !== null && hash_equals((string) $offered['sha256'], hash_file('sha256', $path)),
@@ -228,7 +256,7 @@ class Work
             return new JsonResponse($done);
         } catch (Throwable $why) {
             $why = $why instanceof Refused ? $why : new Refused('failed', $why->getMessage());
-            if ($id !== null && ! in_array($why->why, ['gone', 'other', 'nothing', 'own'], true)) {
+            if ($id !== null && ! in_array($why->why, ['gone', 'other', 'nothing', 'own', 'author'], true)) {
                 $this->write($what, $id, $this->extensions->discovered()->get($id)?->version, null, 'failed', $request->user()?->username);
             }
 

@@ -1,0 +1,11 @@
+menu: "__NAME__"
+description: "اكتب في جملة واحدة ما تفعله الإضافة."
+empty: "لا توجد ملاحظات بعد."
+new: "ملاحظة جديدة"
+add: "إضافة"
+delete: "حذف"
+count: "ملاحظات على :server"
+
+settings:
+  greeting: { label: "التحية", help: "تظهر في الصفحة." }
+  loud: { label: "بأحرف كبيرة" }

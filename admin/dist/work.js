@@ -15,16 +15,21 @@ export const useWork = () => useSyncExternalStore((tell) => (heard.add(tell), ()
 
 /** What the panel said, in the words of the reader where the page has them. */
 export function reason(error) {
-    const { why, detail, version } = error?.response?.data ?? {};
+    const { why, detail, version, installed, offered } = error?.response?.data ?? {};
     if (!why) return { text: httpErrorToHuman(error) };
+    if (why === 'author') return { text: strangers({ installed, offered }), asks: true };
 
     return { text: has(`why_${why}`) ? t(`why_${why}`, { version }) : t('why_failed'), note: detail };
 }
 
-const send = ({ kind, id, version, file }) => {
-    if (kind !== 'file') return http.post(`${at}/${kind}/${id}`, { version }, { timeout: 300000 });
+/** The same name, made by somebody else. */
+const strangers = ({ installed, offered }) => t('otherAuthor', { installed: installed ?? t('nobodyNamed'), offered: offered ?? t('nobodyNamed') });
+
+const send = ({ kind, id, version, file, author }) => {
+    if (kind !== 'file') return http.post(`${at}/${kind}/${id}`, { version, author }, { timeout: 300000 });
     const form = new FormData();
     form.append('package', file);
+    if (author) form.append('author', '1');
 
     return http.post(`${at}/file`, form, { timeout: 300000 });
 };
@@ -45,7 +50,7 @@ export async function start(some, again) {
             end = { ...now, ...(await send(now)).data, good: true };
             if (end.trouble) end = { ...end, good: false, text: t('why_trouble'), note: end.trouble };
         } catch (error) {
-            end = { ...now, good: false, ...reason(error) };
+            end = { ...now, good: false, before: undefined, ...reason(error) };
         }
         set({ ended: [...state.ended, end] });
     }
@@ -81,6 +86,7 @@ export function Bar() {
     const brought = [...new Set(good.flatMap((one) => one.brought ?? []))].map((id) => nameOf({ id, name: id }));
 
     const failed = bad.length > 0 && h('ul', { className: 'byp-bar-bad' }, bad.map((one) => h('li', { key: one.id }, h('p', {}, h(Dot, { tone: 'bad' }), h('strong', {}, one.name)), h('p', { className: 'byp-soft' }, one.text),
+            one.asks && h('button', { type: 'button', className: 'byp-quiet', onClick: () => start([{ kind: one.kind, id: one.id, name: one.name, version: one.version, file: one.file, author: true }], refresh) }, t('replaceOther')),
             one.note && h('details', { className: 'byp-details' }, h('summary', {}, t('technical')), h('code', { dir: 'ltr' }, one.note)))));
 
     return h('section', { className: 'byp-bar', role: 'status', 'aria-label': t('changes') },
@@ -155,9 +161,10 @@ export function Bring({ children, refresh }) {
                     one.bad && h('p', { className: 'byp-soft byp-dotted' }, h(Dot, { tone: 'bad' }), h('span', {}, one.bad)),
                     one.note && h('p', { className: 'byp-soft', dir: 'ltr' }, one.note),
                     one.about && h('p', { className: 'byp-soft' }, one.about.here ? t(one.about.here === one.about.version ? 'sameAgain' : 'replaces', { version: one.about.here }) : t('isNew')),
+                    one.about?.other && h('p', { className: 'byp-soft byp-dotted' }, h(Dot, { tone: 'care' }), h('span', {}, strangers(one.about.other))),
                     one.about?.needs.length > 0 && h('p', { className: 'byp-soft byp-dotted' }, h(Dot, { tone: 'care' }), h('span', {}, t('needsFirst', { names: list(one.about.needs.map((id) => nameOf({ id, name: id }))) }))),
                     one.about && h('p', { className: 'byp-soft byp-dotted' }, h(Dot, { tone: one.about.known ? 'good' : 'off' }), h('span', {}, t(one.about.known ? 'fromList' : 'fromYou')))))))),
             h(Dialog.Footer, {},
                 h(Button, { isSecondary: true, onClick: () => setFiles(null) }, t('cancel')),
-                h(Button, { disabled: ready.length === 0 || looking, onClick: () => { setFiles(null); start(ready.map((one) => ({ kind: 'file', id: one.about.id, name: nameOf(one.about), file: one.file })), refresh); } }, looking ? t('looking') : ready.length > 1 ? t('installAll', { count: ready.length }) : t('install')))));
+                h(Button, { disabled: ready.length === 0 || looking, onClick: () => { setFiles(null); start(ready.map((one) => ({ kind: 'file', id: one.about.id, name: nameOf(one.about), file: one.file, author: Boolean(one.about.other) })), refresh); } }, looking ? t('looking') : ready.length > 1 ? t('installAll', { count: ready.length }) : t(ready[0]?.about.other ? 'replaceOther' : 'install')))));
 }

@@ -28,5 +28,11 @@ export function ago(seconds) {
 
     return new Intl.RelativeTimeFormat(tongue, { numeric: 'auto' }).format(-Math.floor(past / size), unit);
 }
+/** Sizes of files and disks. */
+export function amount(bytes) {
+    const [size, unit] = [[1e9, 'gigabyte'], [1e6, 'megabyte'], [1e3, 'kilobyte']].find(([size]) => bytes >= size) ?? [1, 'byte'];
+
+    return new Intl.NumberFormat(tongue, { style: 'unit', unit, maximumFractionDigits: bytes < 1e10 && size > 1e3 ? 1 : 0 }).format(bytes / size);
+}
 export const day = (text) => new Intl.DateTimeFormat(tongue, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(text));
 export const list = (items) => new Intl.ListFormat(tongue, { type: 'conjunction' }).format(items);

@@ -11,6 +11,18 @@ const shows = () => {
     }
 };
 
+// The panel loads the pages of the others beside this file. One that does not come, or comes after the panel stopped waiting, leaves a dead page
+// behind that says nothing. The same address is asked for once here as well, which costs no second request, and only tells whether it came.
+const late = (one, why, tries = 0) => import(`./late.js${tries ? `?${tries}` : ''}`).then((help) => help.default(one, why), () => tries < 20 && setTimeout(late, 3000, one, why, tries + 1));
+for (const one of window.SiteConfiguration?.extensions ?? []) {
+    if (one.theme || !one.screens?.length || one.id === 'byteprint') continue;
+    const slow = setTimeout(late, 15000, one, 'slow');
+    import(one.entry).then(() => 'here', (error) => (/fetch|import|load/i.test(error?.message) && !/export named/.test(error.message) ? 'lost' : 'broken')).then((end) => {
+        clearTimeout(slow);
+        if (end === 'lost') late(one, end);
+    });
+}
+
 export default definePterodactylExtension({
     setup({ screens, slots }) {
         screens.register('main', () => import('./page.js'));

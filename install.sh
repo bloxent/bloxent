@@ -130,7 +130,7 @@ get() {
     if command -v curl >/dev/null 2>&1; then
         case $1 in https://*) set -- "$1" "$2" --proto '=https' ;; esac
         from=$1 to=$2; shift 2
-        curl -fsSL "$@" "$from" -o "$to" || stop "$from could not be downloaded."
+        curl -fsSL --retry 3 "$@" "$from" -o "$to" || stop "$from could not be downloaded."
     elif command -v wget >/dev/null 2>&1; then
         wget -S -O "$2" "$1" 2>"$2.way" || stop "$1 could not be downloaded. If curl is not installed yet, try it with curl."
         # wget cannot be told to stay on https, so the way it went is looked at before anything is used.

@@ -7,6 +7,9 @@ The shortest way to an extension: one file says what there is, and next to it li
     cd my-extension
     byp dev
 
+`init` also writes `tsconfig.json` and unpacks the types of the panel, so your editor knows every part and marks mistakes while you type. What there
+is to use says `byp sdk`; `byp sdk Button` shows one of them.
+
 `byp dev` installs it on your test panel and does it again after every save. `byp build` does it once, `byp package`
 makes the file you share. The finished extension lies in `.byteprint`; never change anything in there.
 
@@ -21,7 +24,7 @@ New to this? [Your first extension](first-extension.md) goes from nothing to a f
 | `form` | A page under Admin with a form that saves |
 | `components` | A page for every server and a card on the dashboard, in React, with its API |
 | `console` | A command that also runs by itself every hour |
-| `full` | All of it, with settings |
+| `full` | All of it: a page with notes in a table of its own, a right for them, settings, a command, and words in English and Arabic |
 
 A new look for the whole panel is a theme and has no `conf.yml`: `byp create my-look --template theme`, see [themes.md](themes.md).
 The name `byteprint` is taken by Byteprint itself.
@@ -48,9 +51,10 @@ The name `byteprint` is taken by Byteprint itself.
 | `requests.app` | Your PHP classes |
 | `requests.views` | More Blade views |
 | `requests.routers.client`, `server`, `admin`, `application`, `web` | Your API, see below. Only `routers: "file.php"` means `web` |
-| `database.migrations` | Tables. They are made when the extension is installed |
-| `settings` | A settings form without any code |
-| `permissions` | Rights a server owner can give to others |
+| `data.languages` | A folder with the words of your extension, see [languages](#languages) |
+| `database.migrations` | Tables. They are made when the extension is installed. The file has to begin with a date, such as `2026_01_31_120000_notes.php`, or the order is left to chance |
+| `settings` | A settings form without any code. The types are `text`, `textarea`, `number`, `select`, `toggle`, `color` and `password`, which is kept encrypted |
+| `permissions` | Rights a server owner can give to others. In PHP they are `ext.my-extension.view`, in `Components.yml` only `view` |
 | `requires.extensions` | Extensions that have to be there first |
 
 `dashboard.css` or `admin.css` that repaints the panel is refused when somebody installs it, unless they add `--allow-design`.
@@ -99,6 +103,25 @@ colours of the theme. They only have an effect inside your own components.
 
 Packages from npm: put a `package.json` with `dependencies` into the components folder.
 
+## Languages
+
+`data.languages: "languages"` names a folder with one file for each language: `en.yml` always, and as many others as you like, `ar.yml`, `de.yml` or
+`zh-Hans.yml` for example. `byp init my-extension --template full` starts with two.
+
+    menu: "Notes"
+    delete: "Delete"
+    count: "Notes on :server"
+    settings:
+      greeting: { label: "Greeting", help: "Shown on the page." }
+
+- On a page: `const { t } = useExtensionTranslation('ui'); t('count', { server: name })`
+- In PHP and views: `$byteprint->say('count', ['server' => $server->name])`
+- `settings` has the words of the settings form, with the keys of `conf.yml`: `label`, `help`, and `options` for a select.
+- `menu` and `description` are the name in the menu and the sentence about the extension.
+
+What is missing in a language is shown in English. `byp validate` names keys that are missing or too many, and places such as `:server` that differ.
+The panel itself has only English. Which language somebody reads is decided by an extension such as Languages.
+
 ## Your API
 
 | Router | Address | Who gets in |
@@ -140,6 +163,8 @@ There in every view and script; in a class ask for `{runtime}\Library`. `$bluepr
 | `importStylesheet($url)`, `importScript($url)` | A tag that loads the new file after an update |
 | `fileRead`, `fileMake`, `fileWipe` | Files |
 
+For work that takes a while there is `job`, see [work that others see](shared.md).
+
 Everything that `settings` in `conf.yml` asks for is read with `dbGet` as well. All of it, with notes: [library.md](library.md).
 
 ## Words that are filled in
@@ -167,6 +192,18 @@ in directly after a quote: `'{name}'`. `{identifier}` and the ones with a slash 
 **{fs} is public**: everyone can open what lies there. What people upload is served so that a browser does not run it.
 With Docker, files on both disks are gone when the container is made anew, unless `storage/app` is a volume.
 Values from `dbSet` always stay.
+
+## What is checked
+
+`byp validate` looks at all of this, and `byp build`, `byp dev` and `byp package` do as well, so no such mistake reaches a panel:
+
+- **PHP.** Every file is read by PHP itself. A mistake is named with your file and line. Without PHP on your computer a running `byp lab`, or the image of the
+  panel in Docker, does it. With neither it says that nobody read the PHP.
+  Nothing of it is run. An extension that asks for a newer PHP than yours is read by one of the other two. Patterns in folders called `stubs` are left out.
+- **TypeScript.** Messages name the file in your folder, not the one in `.byteprint`.
+- **Names.** The version, the rights, the class of your provider and the classes of your own that `use` names.
+
+`byp validate --json` gives all of it to a program.
 
 ## Check and pack it on GitHub
 

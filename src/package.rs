@@ -20,6 +20,9 @@ pub struct Manifest {
     pub version: String,
     #[serde(default)]
     pub description: Option<String>,
+    /// Whoever says to have made it. Any shape, because an odd one is no reason to refuse the rest.
+    #[serde(default)]
+    pub author: serde_json::Value,
     #[serde(default, rename = "type")]
     pub kind: Option<String>,
     #[serde(default)]
@@ -47,6 +50,17 @@ impl Manifest {
         self.kind.as_deref() == Some("theme")
     }
 
+    /// Who made it, when it says so in words.
+    pub fn author(&self) -> Option<String> {
+        self.author.as_str().map(|a| plain(a.trim())).filter(|a| !a.is_empty())
+    }
+
+    /// Whether both say the same about who made them. One that says nothing is not the same as one that does.
+    pub fn same_author(&self, other: &Self) -> bool {
+        let small = |m: &Self| m.author().map(|a| a.to_lowercase());
+        small(self) == small(other)
+    }
+
     /// Whether the panel publishes files of it for the browser.
     pub fn has_pages(&self) -> bool {
         self.ui.is_some() || self.theme.as_ref().is_some_and(|t| t.stylesheet.is_some())
@@ -57,6 +71,9 @@ impl Manifest {
 pub struct Requires {
     #[serde(default)]
     pub panel: Option<String>,
+    /// Any shape: only the panel judges it.
+    #[serde(default)]
+    pub php: serde_json::Value,
     #[serde(default)]
     pub extensions: BTreeMap<String, String>,
 }
@@ -126,6 +143,7 @@ pub fn installed_manifest(id: &str, bytes: &[u8], version: &str) -> (Manifest, b
         name: words("name").unwrap_or_else(|| id.into()),
         version: words("version").unwrap_or_else(|| plain(version)),
         description: words("description"),
+        author: part("author"),
         kind: words("type"),
         requires: serde_json::from_value(part("requires")).unwrap_or_default(),
         ui: serde_json::from_value(part("ui")).unwrap_or_default(),
@@ -232,7 +250,7 @@ pub fn styles(files: &Files) -> style::Findings {
 }
 
 /// What stays with the developer: the panel needs none of it. Hidden files (.env, .git) stay as well.
-const LEFT_OUT: &[&str] = &["node_modules", "after", "package.json", "package-lock.json", "tsconfig.json", "vite.config.mjs", "postcss.config.mjs"];
+const LEFT_OUT: &[&str] = &["node_modules", "after", "package.json", "package-lock.json", "tsconfig.json", "tsconfig.editor.json", "vite.config.mjs", "postcss.config.mjs"];
 
 impl Package {
     /// Something from outside. Byteprint's own section never comes this way.

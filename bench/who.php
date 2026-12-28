@@ -25,6 +25,6 @@ $person = $owner->replicate();
 $person->root_admin = false;
 $person->id = 999999;
 // The last ones try to leave the folder of an extension.
-foreach (['notes', 'icons', 'one/byteprint', 'one/nobody', 'picture/nobody/icon', 'one/..%2F..%2F.env', 'picture/byteprint/..%2Fextension', 'picture/..%2F..%2Fpublic/icon', 'picture/byteprint/page%00'] as $path) {
+foreach (['notes', 'icons', 'one/byteprint', 'health', 'log', 'one/nobody', 'picture/nobody/icon', 'one/..%2F..%2F.env', 'picture/byteprint/..%2Fextension', 'picture/..%2F..%2Fpublic/icon', 'picture/byteprint/page%00'] as $path) {
     echo $ask($owner, $path), ' ', $ask($person, $path), ' ', $ask(null, $path), ' ', $path, "\n";
 }

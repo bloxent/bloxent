@@ -157,7 +157,7 @@ fn look(path: &str, text: &str, todo: &mut Todo) {
             add("calls extensionMetadata, which always answers null here, because Byteprint asks no shop".into());
         }
         if rule(r"\b(shell_exec|exec|system|passthru|proc_open|popen)\s*\(").is_match(text) {
-            add("starts a program on the server. The panel in Docker has no bash and its files cannot be changed; do it in PHP with Storage::disk({fs}), see docs/recipes.md".into());
+            add("starts a program on the server. The panel in Docker has no bash and its files cannot be changed; do it in PHP with Storage::disk({fs}), see https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md".into());
         }
     }
     if path.ends_with(".blade.php") {

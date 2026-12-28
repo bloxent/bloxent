@@ -20,8 +20,12 @@ class ByteprintProvider extends ExtensionProvider
     {
         $this->registerCommands([NoteCommand::class, LookCommand::class, UpdateCommand::class]);
         $this->registerApiRoutes();
+        Jobs::listen();
         $this->registerSchedule(static function (Schedule $schedule): void {
-            $schedule->call(Dates::settle(...))->name('byteprint:dates')->everyTenMinutes();
+            $schedule->call(static function (): void {
+                Health::tick();
+                Dates::settle();
+            })->name('byteprint:dates')->everyTenMinutes();
             // Only when an administrator switched it on.
             $schedule->command('byteprint:update')->dailyAt('04:20')->when(Shelf::nightly(...))->withoutOverlapping()->runInBackground();
         });

@@ -3,6 +3,7 @@
 namespace Byteprint\Admin;
 
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Cache;
 use Pterodactyl\Contracts\Extensions\SetsExtensionEnabled;
 use Pterodactyl\Contracts\Themes\ActivatesThemes;
 use Pterodactyl\Services\Extensions\ExtensionRepository;
@@ -29,12 +30,31 @@ class Guard
             $end = error_get_last();
             if ($end !== null && $end['type'] & self::FINAL && preg_match(self::OTHER, $end['message']) !== 1) {
                 try {
-                    self::ended($app, $end['message'], $end['file']);
+                    self::when(static fn () => self::ended($app, $end['message'], $end['file']));
                 } catch (\Throwable $e) {
                     error_log('[byteprint] '.$e->getMessage());
                 }
             }
         });
+    }
+
+    /**
+     * An update that stops PHP is taken back within seconds. Whoever met it in between would switch off the good version that is back, so it is
+     * waited for until the change is over. Not in the look the change itself asks for, and not for ever: who made the change may have died.
+     */
+    private static function when(\Closure $do): void
+    {
+        $lock = in_array('byteprint:look', (array) ($_SERVER['argv'] ?? []), true) ? null : rescue(static function () {
+            $lock = Cache::lock('byteprint:work', 30);
+            $lock->block(15);
+
+            return $lock;
+        }, null, false);
+        try {
+            $do();
+        } finally {
+            rescue(static fn () => $lock?->release(), null, false);
+        }
     }
 
     private static function ended(Application $app, string $message, string $file): void
@@ -43,7 +63,12 @@ class Guard
         $root = str_replace('\\', '/', realpath($extensions->directory()) ?: $extensions->directory()).'/';
         $file = str_replace('\\', '/', $file);
         $id = str_starts_with($file, $root) ? explode('/', substr($file, strlen($root)))[0] : '';
+        $met = $extensions->discovered()->get($id)?->version;
         $extensions->flushDiscovery();
+        // Another version by now: what this request met is gone.
+        if ($met !== null && $extensions->discovered()->get($id)?->version !== $met) {
+            return;
+        }
         $on = $extensions->configuredEnabled();
         if ($id === '' || $id === 'byteprint' || ! $on->has($id)) {
             return;

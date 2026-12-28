@@ -44,6 +44,14 @@ Either way you do this once. From then on everything happens in the panel, on th
 one press, updates one by one, all together or by themselves at night, your own `.pteroext` files by dropping them on the page, the version before
 when you do not like the new one, and the updates of Byteprint itself.
 
+**Health** on that page says in plain words whether what the panel stands on works, and what extensions are doing right now:
+
+![Health: database, cache, background work, scheduler, mail, disk and files, each with a dot and a sentence](art/health.webp)
+
+**Log** shows the panel's own log. Passwords, keys and addresses are taken out before the panel sends it:
+
+![The log: newest first, with a search, and numbers in the place of passwords and addresses](art/log.webp)
+
 On the machine you get any extension with the address of its page on GitHub, or by its name:
 
     byp install https://github.com/byteprinthq/saves
@@ -77,12 +85,13 @@ change, `byp undo` puts back what was half done. Extensions that would repaint y
 - **From v1?** `byp convert old.blueprint` brings an extension over and says what it could not.
 - **A theme** can change colours, or replace any part of the panel: menu, pages, cards, console, sign-in.
   Start with `byp create my-panel --template layout`.
-- `byp parts` lists every part and place of the panel, `byp take` gives you the source of a part.
+- `byp sdk` shows what the panel gives you to build with, `byp parts` lists every part and place of the panel, `byp take` gives you the source of a part.
 
 - [Your first extension, step by step](docs/first-extension.md)
 - [conf.yml](docs/conf.md)
 - [Recipes](docs/recipes.md)
 - [Library](docs/library.md)
+- [Work that others see](docs/shared.md)
 - [Themes](docs/themes.md)
 - [Directly for the panel](docs/developers.md)
 - [Your own extension list](docs/lists.md)

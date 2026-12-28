@@ -18,6 +18,20 @@ The first line asks what to start from; without a terminal it takes `message`. `
 panel and does it again after every save; with `--lab` on the practice panel of `byp lab`. Change `dist/client.js`, save,
 reload the browser. If a save breaks the panel, the last working version comes back and the terminal says why.
 
+## The practice panel
+
+    byp lab                     starts it and says its address, name and password
+    byp lab stop                stops it, everything in it stays
+    byp lab remove              takes it away with everything in it, after asking
+
+It is a whole panel in Docker with one server in it, and only your own computer reaches it. A second one beside it has a name: `byp lab --name shop --port 58310`,
+and then `byp dev --lab --name shop`. `--memory 2g` and `--cpus 2` say what it may take at most. Both are remembered.
+
+## What there is
+
+`byp sdk` lists what `@pterodactyl/sdk` has: parts, hooks and helpers. `byp sdk table` searches, `byp sdk Button` shows one with all it takes. It needs no
+panel and no internet. `byp parts places` lists the places on the pages.
+
 ## What to start from
 
 `byp create my-extension --template <kind>`
@@ -26,7 +40,7 @@ reload the browser. If a save breaks the panel, the last working version comes b
 |---|---|
 | `message` | A message on the dashboard and a settings form for administrators |
 | `page` | A page of its own on every server, with a menu entry |
-| `full` | A page that asks its own API, written in PHP |
+| `full` | A page with notes: its own API in PHP, a table, a right server owners can give, and words in English and Arabic |
 | `backend` | PHP only |
 | `react` | A page and a message in React and TypeScript, built for you by `byp` |
 | `theme`, `layout` | [A theme](themes.md) |
@@ -287,10 +301,18 @@ const mark = (part: HTMLElement | null) => {
   the day the source does not answer.
 - Ask other services only when it is needed, and say so in your README.
 
+## Work that takes a while
+
+Three small events let every extension say what it is doing, stop it, and ask who is at work on a server: [work that others see](shared.md).
+They need nothing but the panel.
+
 ## Share it
 
     byp validate
     byp package
+
+`byp validate` also lets PHP read every file and names a mistake with file and line. Without PHP on your computer it takes a running `byp lab` or the image of
+the panel in Docker, and says so when there is neither.
 
 First write what it does under `description` in `extension.json`. Both files land in your extension's
 folder. It is the same package twice: `.byp` and `.pteroext`, the panel's own name for it. It installs with
@@ -334,4 +356,6 @@ build without sudo.
 | "is installed, still off" | The panel refused to turn it on; the line above says why |
 | Installed, but nothing to see | Open the browser console. Often a wrong place name or an import the panel does not share |
 | "repaints the whole panel" | A style without your prefix |
+| "does not start" with a file and a line | That line of your PHP stopped the panel. The version before is back |
+| "comes from another place or author than before" | The installed extension of that name has another `author`. Take a name of your own; `--new-source` replaces it all the same |
 | 404 from your API | `$this->registerApiRoutes()` is missing in `boot()` |

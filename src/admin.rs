@@ -19,6 +19,7 @@ const FILES: &[(&str, &str)] = files![
     "extension.json" "routes/admin.php" "src/ByteprintProvider.php" "src/NoteCommand.php" "src/Guard.php" "src/Bridge.php" "src/Home.php" "src/Shelf.php"
     "early.php" "src/Quick.php" "src/Kept.php" "src/Dates.php"
     "src/PageData.php" "src/QuickFiles.php" "src/SettingWords.php" "src/Work.php" "src/Refused.php" "src/Before.php" "src/UpdateCommand.php" "src/LookCommand.php"
+    "routes/server.php" "src/Jobs.php" "src/Health.php" "src/Beat.php" "src/Log.php" "src/Cleaner.php" "src/Secrets.php" "dist/health.js" "dist/log.js" "dist/late.js"
     "dist/client.js" "dist/client.css" "dist/page.js" "dist/places.js" "dist/words.js" "dist/known.js" "dist/ui.js"
     "dist/home.js" "dist/trouble.js" "dist/one.js" "dist/form.js" "dist/more.js" "dist/work.js" "dist/offer.js" "dist/rest.js"
     "dist/words/en.js" "dist/words/ar.js" "dist/words/de.js" "dist/words/fr.js" "dist/words/es.js" "dist/words/ru.js" "dist/words/zh-Hans.js"
@@ -153,6 +154,23 @@ mod tests {
         assert!(english.len() > 200);
         for language in ["ar", "de", "fr", "es", "ru", "zh-Hans"] {
             assert_eq!(names(words(language)), english, "{language}");
+        }
+    }
+
+    #[test]
+    fn every_file_of_the_section_comes_along() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("admin");
+        let mut folders = vec![root.clone()];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                let name = path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+                assert!(super::FILES.iter().any(|(known, _)| *known == name), "{name} is missing in FILES");
+            }
         }
     }
 

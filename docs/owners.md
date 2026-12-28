@@ -54,6 +54,11 @@ The install line adds a section of its own to the admin area: **Admin, Byteprint
   several at once too. You see what is in it before anything happens.
 - **Themes**, and the studio of the theme when it has one, as Roost does.
 - **History**: what was changed on this page and with `byp`. **Updates at night** is a switch there, off until you turn it on.
+- **Health**: whether what the panel stands on works: database, cache, background work, scheduler, mail, disk and its own files. Each is asked by itself and
+  has a few seconds, so one that is down does not hide the others. Below stands what extensions are doing right now. It only looks. When the panel lets
+  nobody in any more, `byp doctor` on the machine knows more.
+- **Log**: the panel's own log, newest first, with a search. Passwords, keys and tokens the panel knows, whatever looks like one, and addresses of people and
+  machines are replaced by a number before anything is sent.
 - **Build**: everything for people who make extensions and themes.
 
 **Updates** stand on the Overview: one by one, or **Update all**. The version before is kept, one for each extension. A new version that does not
@@ -250,6 +255,7 @@ start it, and `byp backup restore <file>`.
 | "The panel may not write its own files" | `byp doctor --fix` (happens after running the panel's commands as root) |
 | `byp doctor` names a leftover, such as `extensions/.previous-…` | The panel moved an old version aside and could not delete it, mostly because files in it belong to another user. It does no harm. `byp doctor --fix` asks, then deletes it, but never one that may be the only copy of an extension |
 | The page of an extension stays empty | `byp doctor`, then `byp doctor --fix` if its page files are missing |
+| Mail, schedules or installs do not happen | Admin, Byteprint, Health says which part stands still and what to set |
 | It was fine before the last change | `byp undo` |
 | "Cannot be read" next to an extension | The panel skips it. `byp install <file>` puts a good one in its place and its settings stay. `byp remove <name>` takes it out. What lay there is kept both times, and `byp undo <name>` brings exactly that back |
 | The power went or the connection broke during a change | `byp undo` puts back what was half done |

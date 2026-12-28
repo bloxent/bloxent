@@ -303,7 +303,7 @@ byp validate
 byp package
 ```
 
-`validate` runs the checks an install runs. `package` makes `server-notes-1.0.0.byp`, the file you give to others. They put it on their panel with:
+`validate` runs the checks an install runs, and lets PHP read every file. `package` makes `server-notes-1.0.0.byp`, the file you give to others. They put it on their panel with:
 
 ```sh
 byp install server-notes-1.0.0.byp

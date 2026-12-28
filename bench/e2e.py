@@ -1,4 +1,4 @@
-"""Runs byp against the real test panel. Usage: python e2e.py <byp> <safety|data|setup|build|themes|admin|conf|conf2|v1|tutorial|recipes|owners|stops|over|leftovers|github|review|names|whole|cutoff|killed|all> [project]   (panel: up.sh)"""
+"""Runs byp against the real test panel. Usage: python e2e.py <byp> <safety|data|setup|build|themes|admin|conf|conf2|v1|tutorial|recipes|owners|stops|over|leftovers|github|review|names|checks|whole|cutoff|killed|all> [project]   (panel: up.sh)"""
 import atexit
 import base64
 import hashlib
@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 import zipfile
 
@@ -801,12 +802,19 @@ def build():
             if word in line:
                 return True
         return False
+    # Without an end a word that never comes would hold the whole suite.
+    end = threading.Timer(240, dev.kill)
+    end.start()
     ok = until("Waiting")
     provider.write_text(was.replace("DemoPageProvider extends", "DemoPageProvider extens"))
-    ok = ok and until("last working version") and up() and exts()["demo-page"][1]
-    check("dev: a broken save goes back", ok, seen)
+    ok = ok and until("DemoPageProvider.php") and up() and exts()["demo-page"][1]
+    check("dev: a mistake in PHP names its file and never reaches the panel", ok and "extens " not in box("cat /app/extensions/demo-page/src/DemoPageProvider.php"), seen)
+    provider.write_text(was.replace("DemoPageProvider extends ExtensionProvider", "DemoPageProvider extends \\Not\\There"))
+    ok = until("last working version") and up() and exts()["demo-page"][1]
+    check("dev: a save that does not start goes back", ok, seen)
     provider.write_text(was + "// saved\n")
     ok = until("Waiting")
+    end.cancel()
     dev.kill()
     check("dev: the next save is installed", ok and "// saved" in box("cat /app/extensions/demo-page/src/DemoPageProvider.php"), seen)
     os.chdir(HERE)
@@ -918,7 +926,7 @@ def conf():
     (project / "public/a.js").write_text("// {identifier}")
     (project / "public/b.php").write_text("<?php echo 1;")
     (project / "wrap.blade.php").write_text("<i id=\"wrapped\">{name}</i>")
-    (project / "migrations").mkdir()
+    (project / "migrations").mkdir(exist_ok=True)
     (project / "migrations/2026_01_01_000000_my_tool.php").write_text("""<?php
 use Illuminate\\Database\\Migrations\\Migration;
 use Illuminate\\Support\\Facades\\Schema;
@@ -962,9 +970,14 @@ return new class extends Migration {
     check("the wrapper is there", "wrapped" in wrapped[1] and "My Tool" in wrapped[1], wrapped)
     server = sql("select uuid from servers limit 1")
     if server:
-        api, shown = ask(["admin", "GET", f"/api/client/servers/{server[0]}/extensions/my-tool/hello", {}],
-                         ["admin", "GET", f"/api/client/servers/{server[0]}/extensions/my-tool/byteprint/shown", {}])
-        check("its own API answers with the saved value", api[0] == 200 and "Good" in api[1], api)
+        notes = f"/api/client/servers/{server[0]}/extensions/my-tool/notes"
+        made, listed, empty, stranger, shown = ask(["admin", "POST", notes, {"text": "Good note"}], ["admin", "GET", notes, {}], ["admin", "POST", notes, {"text": ""}], ["", "GET", notes, {}],
+                                                   ["admin", "GET", f"/api/client/servers/{server[0]}/extensions/my-tool/byteprint/shown", {}])
+        check("its notes are written and read", made[0] == 201 and listed[0] == 200 and "Good note" in listed[1], [made, listed])
+        check("an empty note and a stranger are refused", empty[0] == 422 and stranger[0] == 401, [empty, stranger])
+        note = json.loads(made[1]).get("id") if made[0] == 201 else 0
+        gone, twice = ask(["admin", "DELETE", f"{notes}/{note}", {}], ["admin", "DELETE", f"{notes}/{note}", {}])
+        check("a note is deleted once", gone[0] == 204 and twice[0] == 404, [gone, twice])
         check("its page hides on other eggs", shown[1] == '{"shown":false}', shown)
     code, text = artisan("my-tool:hello")
     check("its command runs", code == 0 and "from My Tool" in text, text)
@@ -1259,8 +1272,8 @@ def admin():
 
     codes = subprocess.run(["docker", "exec", "-i", "-u", "nginx", BOX, "php"], input=(HERE / "who.php").read_text(encoding="utf-8"), capture_output=True, text=True, encoding="utf-8").stdout
     answers = [line.split(" ", 3) for line in codes.splitlines()]
-    check("only administrators may read it", answers[:3] == [["200", "403", "401", name] for name in ("notes", "icons", "one/byteprint")], codes)
-    check("nobody gets out of the folder of an extension", len(answers) == 9 and all(a[0] == "404" and "200" not in a[:3] for a in answers[3:]), codes)
+    check("only administrators may read it", answers[:5] == [["200", "403", "401", name] for name in ("notes", "icons", "one/byteprint", "health", "log")], codes)
+    check("nobody gets out of the folder of an extension", len(answers) == 11 and all(a[0] == "404" and "200" not in a[:3] for a in answers[5:]), codes)
     byp("remove", "announcements")
     c, r = byp("remove", "byteprint")
     check("it can be taken out", c == 0 and "byteprint" not in exts(), r)
@@ -1572,6 +1585,80 @@ def killed():
         again = True
 
 
+def checks():
+    """Mistakes are named with file and line before a panel sees them, and another author's file never slips in under a name."""
+    folder = pathlib.Path(tempfile.mkdtemp())
+    here = os.getcwd()
+
+    def tool(more=None, author="Ann", version="1.0.0"):
+        files = {
+            "extension.json": json.dumps({"id": "e2e-shape", "name": "Shape", "version": version, "author": author, "description": "A test.", "provider": "Shape\\Main", "autoload": {"Shape\\": "src/"},
+                                          "requires": {"panel": "^2.0", "php": "^8.3", "sdk": "^2.0"}}),
+            "src/Main.php": "<?php\nnamespace Shape;\nclass Main extends \\Pterodactyl\\Extensions\\ExtensionProvider\n{\n    public function boot(): void\n    {\n        $this->registerApiRoutes();\n    }\n}\n",
+            "routes/client.php": "<?php\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/a', fn () => ['a' => 1]);\n", **(more or {})}
+        place = folder / f"{len(list(folder.iterdir()))}"
+        for name, text in files.items():
+            (place / name).parent.mkdir(parents=True, exist_ok=True)
+            (place / name).write_text(text, encoding="utf-8")
+        return place
+
+    def at(place, *words, env=None):
+        os.chdir(place)
+        try:
+            return byp(*words, env=env)
+        finally:
+            os.chdir(here)
+
+    def packed(place):
+        file = place / "raw.byp"
+        with zipfile.ZipFile(file, "w") as z:
+            for path in [p for p in place.rglob("*") if p.is_file() and p != file]:
+                z.write(path, path.relative_to(place).as_posix())
+        return file
+
+    good = tool()
+    c, r = at(good, "validate")
+    check("a good one passes", c == 0, r)
+    slip = tool({"routes/client.php": "<?php\n\n$a = [1, 2;\n"})
+    for word in ("validate", "package"):
+        c, r = at(slip, word)
+        check(f"a PHP mistake stops byp {word} with file and line", c != 0 and "routes/client.php" in r["error"] and "line 3" in r["error"], r)
+    check("and nothing was packed", not list(slip.glob("*.byp")))
+    c, r = at(good, "validate", env={"BYP_PHP": "none"})
+    check("without PHP it still checks the rest", c == 0, r)
+    late = "<?php\nfinal abstract class Late {}\n"
+    c, r = at(tool({"src/Late.php": late, "src/Twice.php": "<?php\nfunction a() {} function a() {}\n"}), "validate")
+    check("one that only shows when it is compiled as well", c != 0 and "src/Late.php, line 2" in r["error"] and "src/Twice.php, line 2" in r["error"] and "/tmp/" not in r["error"], r)
+    rows = "".join(f"    ['id' => {n}, 'name' => 'thing {n}', 'x' => [1, 2, {n}]],\n" for n in range(60000))
+    c, r = at(tool({"src/data.php": f"<?php\nreturn [\n{rows}];\n"}), "validate")
+    check("a very large file is read too", c == 0 and any("reads every file" in json.dumps(s) for s in r["steps"]), r)
+    c, r = at(tool({"src/Run.php": "<?php\nfile_put_contents('/tmp/byp-ran', 'x'); echo 'RAN'; exit(3);\n", "resources/stubs/Model.php": "<?php\nclass {{ class }} {}\n",
+                    "src/Odd.php": "<?php namespace Shape; use Shape\\Small; #[\\AllowDynamicProperties] final class Odd {}\n/*\nuse Shape\\Gone;\n*/\n", "src/Small.php": "<?php namespace Shape; class Small {}\n"}), "validate")
+    check("a healthy one written in another way passes, and nothing of it is run", c == 0 and "RAN" not in json.dumps(r) and not pathlib.Path("/tmp/byp-ran").exists(), r)
+    c, r = at(tool({"src/Main.php": "<?php\nnamespace Shape;\nclass Other {}\n"}), "validate", env={"BYP_PHP": "none"})
+    check("a provider that is not there", c != 0 and "Main" in r["error"], r)
+
+    # What no check can see: the panel says it, and byp says where.
+    broken = tool({"routes/client.php": "<?php\n\n\nMissing\\Thing::here();\n"})
+    c, r = byp("install", packed(broken))
+    check("a route file that stops the panel is named with its line", c != 0 and any("routes/client.php, line 4" in step["text"] for step in r["steps"] if step["state"] == "problem") and "e2e-shape" not in exts() and up(), r)
+
+    c, r = byp("install", packed(good))
+    check("the first author's file", c == 0, r)
+    other = packed(tool(author="Bob", version="2.0.0"))
+    c, r = byp("install", other, "--yes")
+    check("the same name by somebody else is refused, also with --yes", c != 0 and exts()["e2e-shape"][0] == "1.0.0" and "author" in r["error"], r)
+    c, r = byp("install", packed(tool(author=" ann ", version="1.1.0")), "--yes")
+    check("the same author is not asked", c == 0 and exts()["e2e-shape"][0] == "1.1.0", r)
+    c, r = byp("install", other, "--yes", "--new-source")
+    check("who wants it says so", c == 0 and exts()["e2e-shape"][0] == "2.0.0", r)
+    c, r = at(tool(author="Cy", version="3.0.0"), "build")
+    check("who builds is not asked", c == 0 and exts()["e2e-shape"][0] == "3.0.0", r)
+    c, r = byp("sdk", "Button")
+    check("byp sdk knows its parts", c == 0 and "Button" in json.dumps(r), r)
+    byp("remove", "e2e-shape")
+
+
 def everything():
     """The real list. Says how long it takes, and that GitHub's counted interface is left alone."""
     import http.server
@@ -1611,7 +1698,7 @@ def everything():
     check(f"one undo takes everything back, {time.time() - begun:.0f} s", c == 0 and exts() == {} and theme() == "classic" and up(), [r, exts()])
 
 
-{"whole": whole, "torn": torn, "cutoff": cutoff, "killed": killed, "all": everything, "admin": admin, "owners": owners, "conf": conf, "conf2": conf2, "v1": v1, "tutorial": tutorial, "recipes": recipes, "safety": safety, "stops": stops, "over": over, "leftovers": leftovers, "github": github, "review": review, "names": names, "data": data, "setup": setup, "build": build, "themes": themes}[PART]()
+{"whole": whole, "torn": torn, "cutoff": cutoff, "killed": killed, "all": everything, "admin": admin, "owners": owners, "conf": conf, "conf2": conf2, "v1": v1, "tutorial": tutorial, "recipes": recipes, "safety": safety, "checks": checks, "stops": stops, "over": over, "leftovers": leftovers, "github": github, "review": review, "names": names, "data": data, "setup": setup, "build": build, "themes": themes}[PART]()
 check("nothing left in /tmp", box("ls -d /tmp/byteprint.* 2>/dev/null") == "", box("ls -l /tmp"))
 check("panel up", up())
 print(f"\n{passed} passed, {len(failed)} failed, {time.time() - start:.0f} s", *failed, sep="\n  ")

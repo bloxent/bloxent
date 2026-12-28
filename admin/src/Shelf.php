@@ -38,7 +38,7 @@ class Shelf
         }
         $failed = $key.':failed';
         if (! $this->keep()->has($failed)) {
-            $list = json_decode((string) $this->fetch($address, self::LARGEST), true);
+            $list = json_decode((string) $this->fetch($address, self::LARGEST, again: 2), true);
             if (is_array($list) && ($list['format'] ?? null) === 1 && is_array($list['extensions'] ?? null)) {
                 $new = ['at' => time(), 'why' => null, 'kits' => $this->kits($list['kits'] ?? []), 'extensions' => $this->entries([...$list['extensions'], ...$this->own($list['byteprint'] ?? null)], $address)];
                 $this->keep()->put($key, $new, 2592000);
@@ -73,7 +73,7 @@ class Shelf
         if (($one['file'] ?? null) === null) {
             throw new Refused('gone');
         }
-        $bytes = $this->fetch($one['file'], self::PACKAGE, 60) ?? throw new Refused('away');
+        $bytes = $this->fetch($one['file'], self::PACKAGE, 60, 3) ?? throw new Refused('away');
         if (! hash_equals($one['sha256'], hash('sha256', $bytes))) {
             throw new Refused('checksum');
         }
@@ -126,10 +126,15 @@ class Shelf
         return str_starts_with($said, 'https://') ? $said : null;
     }
 
-    private function fetch(string $address, int $most, int $seconds = 10): ?string
+    /** @param int $again how often a server that is busy for a moment is asked once more, as long as the time for an answer is not over */
+    private function fetch(string $address, int $most, int $seconds = 10, int $again = 0): ?string
     {
         try {
-            $answer = Http::timeout(max(8, $seconds - 2))->connectTimeout(4)->withOptions(['stream' => true, 'allow_redirects' => ['max' => 3, 'protocols' => ['https']]])->get($address);
+            $last = microtime(true) + $seconds;
+            do {
+                $answer = Http::timeout((int) max(1, min(max(8, $seconds - 2), ceil($last - microtime(true)))))->connectTimeout(4)->withOptions(['stream' => true, 'allow_redirects' => ['max' => 3, 'protocols' => ['https']]])->get($address);
+                $busy = in_array($answer->status(), [408, 429, 500, 502, 503, 504], true);
+            } while ($busy && $again-- > 0 && microtime(true) + 3 < $last && sleep(1) === 0);
             if (! $answer->successful()) {
                 return null;
             }

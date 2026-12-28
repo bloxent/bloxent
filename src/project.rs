@@ -1,15 +1,15 @@
 //! Projects written in React and TypeScript: the kit, the build, the check, and the panel's own parts to start from.
 
-use crate::ops;
 use crate::package::plain;
 use crate::ui::{Dot, Ui};
+use regex_lite::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::UNIX_EPOCH;
 
-const SDK: &[u8] = include_bytes!("../kit/pterodactyl-sdk.tgz");
+pub const SDK: &[u8] = include_bytes!("../kit/pterodactyl-sdk.tgz");
 const NODE_IMAGE: &str = "node:24-alpine";
 const TOOL: &str = "node_modules/@pterodactyl/sdk/bin/pterodactyl-theme.mjs";
 
@@ -136,6 +136,23 @@ pub fn kit(folder: &Path) -> Result<(), String> {
     write(&folder.join(".kit/check.spec.tsx"), include_bytes!("../kit/check.spec.tsx"))
 }
 
+/// For the editor of a project with conf.yml: the types of the kit, there before anything is installed.
+pub fn editor(folder: &Path) -> Result<(), String> {
+    let mark = folder.join(".kit/sdk/.byp");
+    if std::fs::read_to_string(&mark).is_ok_and(|now| now == env!("CARGO_PKG_VERSION")) {
+        return Ok(());
+    }
+    for (path, text) in crate::sdk::types() {
+        write_in(folder, &format!(".kit/sdk/{path}"), text.as_bytes())?;
+    }
+    write(&mark, env!("CARGO_PKG_VERSION").as_bytes())
+}
+
+/// tsconfig.json beside conf.yml. The rest of it is made with every build, so it knows each module that is new.
+pub fn editor_root(components: &str) -> String {
+    format!("{{\n    \"extends\": \"./.byteprint/tsconfig.editor.json\",\n    \"include\": [\"{components}\", \".byteprint/src/compat/types.d.ts\"]\n}}\n")
+}
+
 /// Changes whenever a file of the project is saved.
 pub fn stamp(folder: &Path) -> String {
     fn walk(dir: &Path, all: &mut Vec<String>) {
@@ -252,7 +269,7 @@ pub fn build(ui: &mut Ui, folder: &Path) -> Result<(), String> {
     let (fine, said) = runner.run(folder, &["node", "node_modules/vite/bin/vite.js", "build", "--config", ".kit/build.config.mjs", "--logLevel", "error"])?;
     ui.quiet();
     if !fine {
-        return Err(format!("It does not build yet.\n{}", trouble(&said)));
+        return Err(format!("It does not build yet.\n{}", slip(&said).unwrap_or_else(|| trouble(&said))));
     }
     for entry in std::fs::read_dir(folder.join("dist")).into_iter().flatten().flatten() {
         let raw = entry.path().extension().is_some_and(|e| e == "css") && entry.file_name() != "theme-source.css" && std::fs::read_to_string(entry.path()).is_ok_and(|css| css.contains("@tailwind "));
@@ -261,6 +278,48 @@ pub fn build(ui: &mut Ui, folder: &Path) -> Result<(), String> {
         }
     }
     ui.step(Dot::Good, "Build", "done");
+    Ok(())
+}
+
+/// What a build says about a slip, in one line: the file, the line and the reason. Its picture of the place and its own files stay out.
+fn slip(said: &str) -> Option<String> {
+    let lines: Vec<String> = said.lines().map(plain).collect();
+    let place = Regex::new(r"((?:[A-Za-z]:)?[^\s:\[\]()]+\.(?:tsx?|jsx?|css|mjs)):(\d+):\d+").ok()?;
+    let import = Regex::new(r#"(?:Could not resolve|Failed to resolve import) ['"]([^'"]+)['"] (?:in|from) ['"]?([^'"\s]+\.(?:tsx?|jsx?|css|mjs))"#).ok()?;
+    let at = lines.iter().find_map(|l| place.captures(l)).map(|c| (c[1].to_string(), c[2].to_string()));
+    if let Some(c) = lines.iter().find_map(|l| import.captures(l)) {
+        let line = at.map_or(String::new(), |(_, line)| format!(", line {line}"));
+        return Some(format!("{}{line}: there is no {} to import. Look for a slip in the name; what comes from npm has to stand in package.json", &c[2], &c[1]));
+    }
+    let (file, line) = at?;
+    let why = lines.iter().find_map(|l| l.split_once("Error: ").or_else(|| l.split_once("] ")).map(|(_, why)| why.trim().to_string()).filter(|w| !w.is_empty() && !w.starts_with("Build failed")))?;
+    Some(format!("{file}, line {line}: {}", why.trim_end_matches('.')))
+}
+
+/// What TypeScript says, with the file and the line in front as everywhere else here.
+fn typed(said: &str) -> String {
+    let Ok(rule) = Regex::new(r"^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$") else { return last(said, 12) };
+    let lines: Vec<String> = said.lines().map(plain).filter(|l| !l.trim().is_empty()).collect();
+    let mut found: Vec<String> = lines.iter().filter_map(|l| rule.captures(l)).map(|c| format!("{}, line {}: {} ({})", &c[1], &c[2], c[4].trim_end_matches('.'), &c[3])).collect();
+    let more = found.len().saturating_sub(12);
+    found.truncate(12);
+    if more > 0 {
+        found.push(format!("and {more} more"));
+    }
+    if found.is_empty() { last(said, 12) } else { found.join("\n") }
+}
+
+/// Only the types.
+pub fn types(ui: &mut Ui, folder: &Path) -> Result<(), String> {
+    let runner = ready(ui, folder)?;
+    ui.busy("Checking the code");
+    let done = runner.run(folder, &["node", "node_modules/typescript/bin/tsc", "--pretty", "false"]);
+    ui.quiet();
+    let (fine, said) = done?;
+    if !fine {
+        return Err(format!("The code has mistakes.\n{}", typed(&said)));
+    }
+    ui.step(Dot::Good, "Code", "no mistakes found");
     Ok(())
 }
 
@@ -277,7 +336,7 @@ pub fn check(ui: &mut Ui, folder: &Path) -> Result<(), String> {
     ui.quiet();
     let (fine, said) = types?;
     if !fine {
-        return Err(format!("The code has mistakes.\n{}", last(&said, 200).lines().take(12).collect::<Vec<_>>().join("\n")));
+        return Err(format!("The code has mistakes.\n{}", typed(&said)));
     }
     ui.step(Dot::Good, "Code", "no mistakes found");
     let Some(drawn) = drawn else { return Ok(()) };
@@ -323,13 +382,6 @@ fn verdict(answer: &Value) -> Result<u64, String> {
         return Ok(answer["numPassedTests"].as_u64().unwrap_or(1).saturating_sub(1));
     }
     Err(format!("Some parts would break in the panel.\n{}", wrong.iter().take(12).cloned().collect::<Vec<_>>().join("\n")))
-}
-
-pub fn validate(ui: &mut Ui, folder: &str) -> Result<Value, String> {
-    let place = Path::new(folder);
-    build(ui, place)?;
-    check(ui, place)?;
-    ops::validate(ui, folder)
 }
 
 #[derive(Deserialize)]

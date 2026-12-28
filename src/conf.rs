@@ -20,6 +20,8 @@ macro_rules! runtime {
 const PHP: &[(&str, &str)] = runtime! {
     "byteprint/Provider.php" => "php/Provider.php",
     "byteprint/Library.php" => "php/Library.php",
+    "byteprint/Jobs.php" => "php/Jobs.php",
+    "byteprint/Job.php" => "php/Job.php",
     "byteprint/PageController.php" => "php/PageController.php",
     "byteprint/AdminFormRequest.php" => "php/AdminFormRequest.php",
     "byteprint/Settings.php" => "php/Settings.php",
@@ -146,13 +148,13 @@ const WORDS: &[(&str, &str)] = &[
 const FLAGS: &[(&str, &str)] = &[
     ("forceLegacyPlaceholders", "byp convert has already written ^#name#^ and __name__ as {name}. Take the flag out"),
     ("developerIgnoreInstallScript", "install.sh never runs here. Take the flag out"),
-    ("developerEscalateInstallScript", "install.sh never runs here, and nothing runs as root. What to do instead is in docs/recipes.md"),
+    ("developerEscalateInstallScript", "install.sh never runs here, and nothing runs as root. What to do instead is in https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md"),
     ("developerEscalateExportScript", "export.sh does not run. Do what it did before you run byp package"),
     ("developerIgnoreRebuild", "the panel is never rebuilt, only your own components. Take the flag out"),
     ("developerKeepApplicationCache", "the panel looks after its own caches. Take the flag out"),
     ("developerForceMigrate", "byp dev runs new migrations by itself. Take the flag out"),
-    ("hasInstallScript", "install.sh does not run. What to do instead is in docs/recipes.md"),
-    ("hasRemovalScript", "remove.sh does not run. A command with When: \"remove\" does its job, see docs/recipes.md"),
+    ("hasInstallScript", "install.sh does not run. What to do instead is in https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md"),
+    ("hasRemovalScript", "remove.sh does not run. A command with When: \"remove\" does its job, see https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md"),
     ("hasExportScript", "export.sh does not run. Do what it did before you run byp package"),
 ];
 
@@ -161,7 +163,7 @@ const KNOWN: &[(&str, &[&str])] = &[
     ("info", &["name", "identifier", "description", "flags", "version", "target", "author", "icon", "website", "source", "license", "keywords"]),
     ("admin", &["view", "controller", "css", "wrapper"]),
     ("dashboard", &["css", "wrapper", "components"]),
-    ("data", &["directory", "public", "console"]),
+    ("data", &["directory", "public", "console", "languages"]),
     ("requests", &["views", "app", "routers"]),
     ("database", &["migrations"]),
     ("requires", &["extensions"]),
@@ -258,7 +260,7 @@ fn no_link(file: &Path) -> Result<(), String> {
 
 /// Everything in conf.yml that names a file or folder.
 const PATHS: &[&str] = &[
-    "admin.view", "admin.controller", "admin.css", "admin.wrapper", "dashboard.css", "dashboard.wrapper", "dashboard.components", "data.directory", "data.public", "data.console",
+    "admin.view", "admin.controller", "admin.css", "admin.wrapper", "dashboard.css", "dashboard.wrapper", "dashboard.components", "data.directory", "data.public", "data.console", "data.languages",
     "requests.views", "requests.app", "requests.routers", "requests.routers.client", "requests.routers.application", "requests.routers.web", "requests.routers.server", "requests.routers.admin",
     "database.migrations",
 ];
@@ -494,6 +496,44 @@ fn version(text: &str) -> String {
 pub struct Made {
     pub files: Files,
     pub warnings: Vec<String>,
+    pub names: Names,
+}
+
+/// The builder wrote app/Shop.php and components/Page.tsx, and in the finished extension they can lie elsewhere. Whatever is said about a file
+/// names the one the builder has. Each: where it lies in the finished extension, where it is in the project.
+#[derive(Default, Clone, Debug)]
+pub struct Names(Vec<(String, String)>);
+
+impl Names {
+    /// The builder's own name for one path of the finished extension.
+    pub fn one(&self, path: &str) -> String {
+        let under = |place: &str| path.strip_prefix(place).filter(|rest| rest.is_empty() || rest.starts_with('/'));
+        let found = self.0.iter().filter_map(|(made, own)| Some((made.len(), format!("{own}{}", under(made)?)))).max_by_key(|(length, _)| *length);
+        found.map_or_else(|| path.to_string(), |(_, own)| own)
+    }
+
+    /// The same for every path in a text, however a tool wrote it: with the folder of this machine in front, with /work of Docker, with backslashes.
+    pub fn text(&self, said: &str) -> String {
+        let mut out = String::with_capacity(said.len());
+        let ends = |c: char| c.is_whitespace() || "\"'`()[]<>,;|".contains(c);
+        for piece in said.split_inclusive(ends) {
+            let (word, end) = piece.char_indices().next_back().filter(|(_, c)| ends(*c)).map_or((piece, ""), |(at, _)| piece.split_at(at));
+            let plain = word.replace('\\', "/");
+            let short = plain.rsplit_once(&format!("{MADE}/")).map_or(plain.as_str(), |(_, rest)| rest);
+            let short = short.strip_prefix("/work/").or_else(|| short.strip_prefix("./")).unwrap_or(short);
+            // Page.tsx:5:10 has its place behind the name.
+            let (path, place) = short.split_once(':').map_or((short, ""), |(path, _)| short.split_at(path.len()));
+            let own = if path.contains('/') { self.one(path) } else { path.to_string() };
+            if short.len() < plain.len() || own != path {
+                out.push_str(&own);
+                out.push_str(place);
+            } else {
+                out.push_str(word);
+            }
+            out.push_str(end);
+        }
+        out
+    }
 }
 
 fn php(value: &Json) -> String {
@@ -657,6 +697,74 @@ fn components(folder: &Path, words: &Words) -> Result<Components, String> {
     Ok(made)
 }
 
+/// One file with words for each language, such as languages/de.yml. PHP and the pages read the same ones, and what is missing is English.
+fn languages(folder: &Path, conf: &Conf, files: &mut Files) -> Result<Vec<String>, String> {
+    let Some(path) = conf.get("data.languages") else { return Ok(Vec::new()) };
+    let place = path.trim_start_matches("./").trim_end_matches('/').to_string();
+    let mut found: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for entry in std::fs::read_dir(inside(folder, "data.languages", &path)?).map_err(|_| format!("data.languages in conf.yml names {}, and there is no such folder.", package::plain(&place)))?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Some(language) = name.strip_suffix(".yml").or_else(|| name.strip_suffix(".yaml")) else { continue };
+        let good = Regex::new(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$").is_ok_and(|rule| rule.is_match(language));
+        if !good {
+            return Err(format!("{place}/{} is no language. Name the files en.yml, ar.yml or zh-Hans.yml.", package::plain(&name)));
+        }
+        let (all, _) = yaml(&entry.path()).map_err(|why| format!("{place}/{why}"))?;
+        if !matches!(all, Value::Mapping(_) | Value::Null) {
+            return Err(format!("{place}/{name} has lines of the form hello: \"Hello\"."));
+        }
+        let all: Json = serde_json::to_value(&all).map_err(|_| format!("{place}/{name} has something that is no text."))?;
+        let mut flat = BTreeMap::new();
+        leaves(&all, "", &mut flat).map_err(|key| format!("{place}/{name} has no text at {}. Put it in quotes.", package::plain(&key)))?;
+        let mut words = all.as_object().cloned().unwrap_or_default();
+        let settings = words.remove("settings");
+        let mut names = vec![language.to_string()];
+        if language == "zh-Hans" {
+            names.push("zh".into()); // What the panel itself calls it.
+        }
+        for language in names {
+            for (file, words) in [("ui", Some(Json::Object(words.clone()))), ("settings", settings.clone())] {
+                if let Some(words) = words {
+                    files.insert(format!("resources/lang/{language}/{file}.php"), format!("<?php\n\n// Made by Byteprint from {place}/{name}. Change that one, not this file.\nreturn {};\n", php(&words)).into_bytes());
+                }
+            }
+        }
+        found.insert(language.into(), flat);
+    }
+    let Some(english) = found.remove("en") else { return Err(format!("{place}/en.yml is missing. English is shown to everyone whose language has no file, so it comes first.")) };
+    let holes = |text: &str| Regex::new(r":[a-z][A-Za-z0-9_]*").map(|rule| rule.find_iter(text).map(|m| m.as_str().to_string()).collect::<std::collections::BTreeSet<_>>()).unwrap_or_default();
+    let mut warnings = Vec::new();
+    for (language, words) in &found {
+        let missing: Vec<&str> = english.keys().filter(|key| !words.contains_key(*key)).map(String::as_str).collect();
+        let some = |all: &[&str]| format!("{}{}", all.iter().take(5).map(|w| package::plain(w)).collect::<Vec<_>>().join(", "), if all.len() > 5 { format!(" and {} more", all.len() - 5) } else { String::new() });
+        if !missing.is_empty() {
+            warnings.push(format!("{place}/{language}.yml has no words for {}. People read the English ones there.", some(&missing)));
+        }
+        let extra: Vec<&str> = words.keys().filter(|key| !english.contains_key(*key)).map(String::as_str).collect();
+        if !extra.is_empty() {
+            warnings.push(format!("{place}/{language}.yml has {}, which en.yml does not have. Look for a slip in the name.", some(&extra)));
+        }
+        let other: Vec<&str> = words.iter().filter(|(key, text)| english.get(*key).is_some_and(|en| holes(en) != holes(text))).map(|(key, _)| key.as_str()).collect();
+        if !other.is_empty() {
+            warnings.push(format!("{place}/{language}.yml fills in other values than en.yml at {}. Words such as :name stay as they are in every language.", some(&other)));
+        }
+    }
+    Ok(warnings)
+}
+
+/// Every text with the way to it, a.b.c. The way to the first thing that is no text comes back as the mistake.
+fn leaves(at: &Json, way: &str, into: &mut BTreeMap<String, String>) -> Result<(), String> {
+    match at {
+        Json::Object(all) => all.iter().try_for_each(|(key, value)| leaves(value, &if way.is_empty() { key.clone() } else { format!("{way}.{key}") }, into)),
+        Json::String(text) => {
+            into.insert(way.into(), text.clone());
+            Ok(())
+        }
+        Json::Null if way.is_empty() => Ok(()),
+        _ => Err(way.into()),
+    }
+}
+
 fn commands(folder: &Path, id: &str, words: &Words, files: &mut Files) -> Result<Vec<Json>, String> {
     let file = folder.join("Console.yml");
     if !file.is_file() {
@@ -726,8 +834,10 @@ impl Made {
         }
         let mut files = Files::new();
         let mut sources = Files::new();
+        let mut names = Names::default();
         let mut take = |key: &str, to: &str| -> Result<bool, String> {
             let Some(path) = conf.get(key) else { return Ok(false) };
+            names.0.push((to.into(), path.trim_start_matches("./").trim_end_matches('/').into()));
             collect(&inside(folder, key, &path)?, to, &mut sources)?;
             Ok(true)
         };
@@ -762,8 +872,10 @@ impl Made {
         }
         let scripts: Vec<&str> = ["install.sh", "update.sh", "remove.sh"].into_iter().filter(|s| files.contains_key(&format!("private/{s}"))).collect();
         if !scripts.is_empty() {
-            warnings.push(format!("{} will not run. On v2 nothing may change the panel's files; what to do instead is in docs/recipes.md.", scripts.join(", ")));
+            warnings.push(format!("{} will not run. On v2 nothing may change the panel's files; what to do instead is in https://github.com/byteprinthq/byteprint/blob/main/docs/recipes.md.", scripts.join(", ")));
         }
+
+        warnings.extend(languages(folder, &conf, &mut files)?);
 
         let mut icon = conf.get("info.icon").unwrap_or_else(|| "puzzle".into());
         if icon.contains('.') {
@@ -789,6 +901,9 @@ impl Made {
             Ok::<_, String>(find(r"(?m)^\s*namespace\s+([\w\\]+)\s*;").map_or(class.clone(), |space| format!("{space}\\{class}")))
         }).transpose()?;
         let settings = settings(&conf)?;
+        if let Some((key, _)) = conf.all.get("permissions").and_then(Value::as_mapping).into_iter().flatten().find(|(k, _)| !text(k).is_some_and(|k| crate::slips::is_right(&k))) {
+            return Err(format!("permissions in conf.yml names the right \"{}\". A right has small letters, digits and hyphens and starts with a letter, such as edit-things. Behind it stands what people read.", package::plain(&text(key).unwrap_or_default())));
+        }
         let permissions: serde_json::Map<String, Json> = conf.all.get("permissions").and_then(Value::as_mapping).into_iter().flatten().filter_map(|(k, v)| Some((text(k)?, text(v)?.into()))).collect();
         let facts = json!({"name": name, "controller": class, "settings": settings, "permissions": permissions, "commands": commands});
         files.insert("byteprint/conf.php".into(), format!("<?php\n\n// Made by Byteprint from conf.yml. Change conf.yml, not this file.\nreturn {};\n", php(&facts)).into_bytes());
@@ -835,6 +950,8 @@ impl Made {
             files.insert("dist/admin.css".into(), admin.into_bytes());
             let script = [("runtime.js", include_str!("../runtime/js/runtime.js")), ("page.js", include_str!("../runtime/js/page.js"))];
             if let Some((from, parts)) = &parts {
+                let own = conf.get("dashboard.components").unwrap_or_default();
+                names.0.push(("src/components".into(), own.trim_start_matches("./").trim_end_matches('/').into()));
                 build_files(&mut files, &words, &conf, from, parts)?;
                 files.insert("src/byteprint/conf.js".into(), front.into_bytes());
                 for (name, code) in script {
@@ -871,7 +988,7 @@ impl Made {
             files.insert("CHANGELOG.md".into(), bytes);
         }
         files.insert("extension.json".into(), (serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())? + "\n").into_bytes());
-        Ok(Self { files, warnings })
+        Ok(Self { files, warnings, names })
     }
 
     /// Writes what changed and takes away what is no longer there. The build tools stay.
@@ -983,9 +1100,22 @@ fn build_files(files: &mut Files, words: &Words, conf: &Conf, from: &Path, parts
     files.insert("package.json".into(), (serde_json::to_string_pretty(&npm).map_err(|e| e.to_string())? + "\n").into_bytes());
     let types = json!({"compilerOptions": {
         "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "preserveSymlinks": true, "jsx": "react-jsx",
-        "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["vite/client", "node"], "strict": false, "noEmit": true, "skipLibCheck": true, "allowSyntheticDefaultImports": true, "paths": paths,
+        "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["vite/client", "node"], "strict": false, "noEmit": true, "skipLibCheck": true, "allowSyntheticDefaultImports": true, "paths": paths.clone(),
     }, "include": ["src/**/*"]});
     files.insert("tsconfig.json".into(), (serde_json::to_string_pretty(&types).map_err(|e| e.to_string())? + "\n").into_bytes());
+    // What an editor needs to understand the components where they are written.
+    for (module, file) in [("@pterodactyl/sdk", "index"), ("@pterodactyl/sdk/api", "api"), ("@pterodactyl/sdk/theme", "theme")] {
+        paths.insert(module.into(), json!([format!("./.kit/sdk/types/{file}.d.ts")]));
+    }
+    for (_, to) in paths.iter_mut().filter(|(module, _)| module.starts_with("@blueprint/extensions/")) {
+        *to = json!([format!("../{}/*", conf.get("dashboard.components").unwrap_or_default().trim_start_matches("./").trim_end_matches('/'))]);
+    }
+    paths.insert("*".into(), json!(["./node_modules/@types/*", "./node_modules/*"]));
+    let mut editor = types;
+    editor["compilerOptions"]["paths"] = paths.into();
+    editor["compilerOptions"]["types"] = json!([]);
+    editor["include"] = json!(["src/compat/types.d.ts"]);
+    files.insert("tsconfig.editor.json".into(), (serde_json::to_string_pretty(&editor).map_err(|e| e.to_string())? + "\n").into_bytes());
     // css={tw`...`} is allowed on every element.
     files.insert("src/compat/types.d.ts".into(), b"import 'react';\n\ndeclare module 'react' {\n    interface Attributes {\n        css?: any;\n    }\n    interface HTMLAttributes<T> {\n        css?: any;\n    }\n    interface SVGAttributes<T> {\n        css?: any;\n    }\n}\n".to_vec());
     Ok(())

@@ -34,6 +34,23 @@ own inside your extension: `dbSet('cache', 'a', 1)`.
 
 For many entries of the same kind, such as notes or orders, make [a table](recipes.md#tables-and-first-data).
 
+## Words
+
+| | |
+|---|---|
+| `say($key, $values = [])` | The words behind `$key` in the language of the reader, see [languages](conf.md#languages) |
+
+## Work that takes a while
+
+| | |
+|---|---|
+| `job($title, $server = null, $user = null, alone: true, cancel: false, quiet: 900)` | Starts a job that others see. `null` when somebody else works at that server right now |
+| `findJob($id)` | The same job in a queued job or a command |
+| `working($server)` | Who works at this server right now, as a list. Empty means nobody |
+
+The job has `id()`, `progress($percent, $text)`, `cancelled()`, `done($text)`, `failed($text)` and `stopped($text)`. All of it with an example:
+[work that others see](shared.md).
+
 ## Messages
 
 | | |

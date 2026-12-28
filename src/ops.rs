@@ -7,6 +7,8 @@ use crate::github;
 use crate::menu;
 use crate::package::{self, Package, content_hash, design, fixed_colours, theme_colours};
 use crate::needs;
+use crate::php;
+use crate::slips;
 use crate::panel::{Panel, Place, Rows, State, TRIED, Web, unmounted, untried};
 use crate::store::{self, Before, Change, Loading, Origin, Point, RESTORE, Store, ended, when};
 use crate::ui::{Dot, Ui};
@@ -86,11 +88,19 @@ impl Look {
         let mut worse = None;
         if !new.is_empty() {
             let phases = panel.phases();
+            let mut faults = None;
             for (id, e) in new {
                 let broken = !matches!(phases.get(id).map(String::as_str), Some(phase) if !LOADING.contains(&phase));
                 let had = self.state.extensions.get(id).is_some_and(|b| !b.error.is_empty());
                 match blame(broken, own.contains(&id.as_str()), had) {
-                    Blame::Change => worse = worse.or(Some(format!("{id} {}, \"{}\"", if broken { "does not start" } else { "reports an error" }, e.error))),
+                    Blame::Change if worse.is_none() => {
+                        let at = if broken { faults.get_or_insert_with(|| panel.faults()).get(id) } else { None };
+                        worse = Some(match at {
+                            Some((file, line)) => format!("{id} does not start. {file}, line {line}: \"{}\"", e.error.trim_end_matches('.')),
+                            None => format!("{id} {}, \"{}\"", if broken { "does not start" } else { "reports an error" }, e.error),
+                        });
+                    }
+                    Blame::Change => {}
                     Blame::Others => ui.step(Dot::Care, "By the way", &format!("{id} reported an error meanwhile, not because of this change: \"{}\"", e.error)),
                     Blame::Nobody => {}
                 }
@@ -254,7 +264,7 @@ pub fn list(panel: &Panel, store: &Store, ui: &Ui) -> Done {
 pub fn inspect(ui: &mut Ui, package: &Package, allow_design: bool) -> Result<(), String> {
     ui.step(Dot::Good, "Package", &count(package.files.len(), "file"));
     if package.manifest.description.as_deref() == Some("Say in one sentence what it does.") {
-        ui.step(Dot::Care, "Text", "say what it does under description in extension.json");
+        ui.step(Dot::Care, "Text", "say in one sentence what it does, under description");
     }
     let found = design(&package.manifest, &package.files);
     let some = |list: &[String]| list.iter().take(3).map(|s| package::plain(s)).collect::<Vec<_>>().join(", ");
@@ -295,7 +305,7 @@ pub fn inspect(ui: &mut Ui, package: &Package, allow_design: bool) -> Result<(),
     }
     let brings = |f: &(&String, &Vec<u8>)| f.0.ends_with(".js") && String::from_utf8_lossy(f.1).contains(".css");
     if !package.manifest.is_theme() && package.files.contains_key("dist/client.css") && !package.files.iter().any(|f| brings(&f)) {
-        ui.step(Dot::Care, "Styles", "dist/client.css is never loaded, the panel does not do that by itself; docs/developers.md has the four lines");
+        ui.step(Dot::Care, "Styles", "dist/client.css is never loaded, the panel does not do that by itself; https://github.com/byteprinthq/byteprint/blob/main/docs/developers.md#showing-something has the four lines");
     }
     let missing = package.missing_modules();
     if !missing.is_empty() {
@@ -304,18 +314,45 @@ pub fn inspect(ui: &mut Ui, package: &Package, allow_design: bool) -> Result<(),
     Ok(())
 }
 
-pub fn validate(ui: &mut Ui, path: &str) -> Done {
+/// What only a builder is asked: PHP reads every file, and what the package names has to be there.
+pub fn careful(ui: &mut Ui, package: &Package, names: &conf::Names) -> Result<Vec<String>, String> {
+    let found = slips::find(package);
+    let mut wrong: Vec<String> = found.wrong.iter().map(|one| names.text(one)).collect();
+    ui.busy("PHP reads the files");
+    let need = package.manifest.requires.php.as_str();
+    let seen = php::look(&package.files, need);
+    ui.quiet();
+    match seen? {
+        php::Seen::Fine(version, _) if version.is_empty() => {}
+        php::Seen::Fine(version, left) if left.is_empty() => ui.step(Dot::Good, "PHP", &format!("{version} reads every file")),
+        php::Seen::Fine(version, left) => ui.step(Dot::Care, "PHP", &format!("{version} gave up on {}, mostly because it is too large. It was not checked", left.iter().take(3).map(|file| names.one(file)).collect::<Vec<_>>().join(", "))),
+        php::Seen::Slips(bad) => wrong.splice(0..0, bad.iter().map(|(file, line, why)| format!("{}, line {line}: {}", names.one(file), why.trim_end_matches('.')))).for_each(drop),
+        php::Seen::Nobody => ui.step(Dot::Care, "PHP", &format!("the PHP files were not checked: this machine has no PHP {} or newer and no panel in Docker. byp lab brings one, and then a slip is found here", php::wanted(need))),
+    }
+    if wrong.is_empty() {
+        return Ok(found.hints.iter().map(|one| names.text(one)).collect());
+    }
+    let more = wrong.len().saturating_sub(12);
+    wrong.truncate(12);
+    if more > 0 {
+        wrong.push(format!("and {more} more"));
+    }
+    Err(format!("The code has mistakes.\n{}", wrong.join("\n")))
+}
+
+pub fn validate(ui: &mut Ui, path: &str, names: &conf::Names) -> Done {
     let package = Package::open(Path::new(path))?;
     let print = content_hash(&package.files);
     card(ui, &package, &print);
     inspect(ui, &package, false)?;
-    let mut hints: Vec<String> = package.files.iter().filter(|(file, _)| file.ends_with(".php") && !file.contains("vendor/"))
-        .flat_map(|(file, bytes)| jobs(&String::from_utf8_lossy(bytes)).into_iter().map(move |hint| format!("{}: {hint}", package::plain(file)))).collect();
+    let mut hints = careful(ui, &package, names)?;
+    hints.extend(package.files.iter().filter(|(file, _)| file.ends_with(".php") && !file.contains("vendor/"))
+        .flat_map(|(file, bytes)| jobs(&String::from_utf8_lossy(bytes)).into_iter().map(move |hint| format!("{}: {hint}", package::plain(&names.one(file))))));
     let some = |all: &[String]| {
         let few: Vec<String> = all.iter().take(3).map(|s| package::plain(&s.chars().take(160).collect::<String>())).collect();
         format!("{}{}", few.join(", "), if all.len() > 3 { format!(" and {} more", all.len() - 3) } else { String::new() })
     };
-    let way = format!("Let the part inside mark what is around it with data-{}, and ask for that: docs/developers.md, Styles that keep the panel fast", package.manifest.id);
+    let way = format!("Let the part inside mark what is around it with data-{}, and ask for that: https://github.com/byteprinthq/byteprint/blob/main/docs/developers.md#styles-that-keep-the-panel-fast", package.manifest.id);
     let styles = package::styles(&package.files);
     if !styles.gates.is_empty() {
         return Err(format!("These styles make every page of the panel slow, because they begin with :has(...) on something every page has: {}. {way}.", some(&styles.gates)));
@@ -760,12 +797,27 @@ impl Source<'_> {
 }
 
 /// An installed extension was trusted because of where it came from. Somebody else's project under the same name gets no free ride.
-fn agree_to_source(ui: &mut Ui, store: &Store, state: &State, id: &str, source: Source, options: &Options) -> Result<(), String> {
+fn agree_to_source(ui: &mut Ui, store: &Store, state: &State, m: Option<&package::Manifest>, id: &str, source: Source, options: &Options) -> Result<(), String> {
     if !state.extensions.contains_key(id) && !state.invalid.contains_key(id) {
         return Ok(());
     }
+    // Nothing tells two authors apart but what they say. That is enough against a name chosen twice by chance.
+    let others = m.zip(state.extensions.get(id)).filter(|(m, e)| !e.unread && !e.manifest.same_author(m)).map(|(m, e)| {
+        let by = |m: &package::Manifest| m.author().map_or("does not say who made it".to_string(), |a| format!("is by {a}"));
+        format!("the installed {id} {}, and this one {}. They may have nothing in common but the name", by(&e.manifest), by(m))
+    });
     let why = match (store.memory.projects.get(id), source) {
-        (_, Source::Own) | (None, Source::Plain) => return Ok(()),
+        // Whoever builds has it in the hand, so a word is enough.
+        (_, Source::Own) => {
+            if let Some(why) = others {
+                ui.step(Dot::Care, "Author", &why);
+            }
+            return Ok(());
+        }
+        (None, Source::Plain) => match others {
+            Some(why) => why,
+            None => return Ok(()),
+        },
         (Some(was), Source::GitHub(now)) => match moved(was, now) {
             Some(why) => format!("{id} {why}"),
             None => return Ok(()),
@@ -774,10 +826,10 @@ fn agree_to_source(ui: &mut Ui, store: &Store, state: &State, id: &str, source: 
         (None, Source::GitHub(now)) => format!("{id} is installed, but not from github.com/{}. From now on its updates would come from there", now.project),
     };
     ui.step(Dot::Care, "Source", &why);
-    if options.dry_run || options.new_source || ui.ask("Take it from there?") {
+    if options.dry_run || options.new_source || ui.ask("Take this one in its place?") {
         return Ok(());
     }
-    Err(format!("{id} was not touched, because it comes from another place than before. --yes is not enough for that. If you trust that place, add --new-source."))
+    Err(format!("{id} was not touched, because it comes from another place or author than before. --yes is not enough for that. If you want it, add --new-source."))
 }
 
 /// Why a project is not the one an extension came from, in words that follow its name.
@@ -817,7 +869,7 @@ pub fn install_package(panel: &Panel, store: &mut Store, ui: &mut Ui, package: P
     let look = look_at(panel, ui)?;
     look.healthy()?;
     inspect(ui, &package, options.allow_design)?;
-    agree_to_source(ui, store, &look.state, &m.id, source, options)?;
+    agree_to_source(ui, store, &look.state, Some(&m), &m.id, source, options)?;
     agree_to_older(ui, &look.state, &m, options)?;
     let old = look.state.extensions.get(&m.id).map(|e| e.manifest.version.clone());
     let list = list_for_warnings(ui, options);
@@ -1003,7 +1055,7 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
     let mut trusted = Origins::new();
     for (id, _, entry) in &wanted {
         if let Some(now) = now_at.get(id) {
-            if let Err(why) = agree_to_source(ui, store, &look.state, id, Source::GitHub(now), options) {
+            if let Err(why) = agree_to_source(ui, store, &look.state, None, id, Source::GitHub(now), options) {
                 ui.step(Dot::Bad, "Kept", &why);
                 failed.push((id.clone(), why));
                 continue;
@@ -1019,6 +1071,9 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
             }
             if !options.allow_design && !design(&p.manifest, &p.files).repaints.is_empty() {
                 return Err("the new version repaints the whole panel".to_string());
+            }
+            if !now_at.contains_key(id) {
+                agree_to_source(ui, store, &look.state, Some(&p.manifest), id, Source::Plain, options)?;
             }
             // Each one brings its own needs, so one that cannot be met holds back nobody else.
             complete(&look.state, Some(&list), vec![p], false)
@@ -2053,12 +2108,13 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         ui.step(Dot::Good, "Extensions", &format!("{} on, no errors", look.state.extensions.values().filter(|e| e.enabled).count()));
     }
     let skipped = if broken.is_empty() { BTreeSet::new() } else { skipped(panel, &look.state) };
+    let faults = if skipped.is_empty() { BTreeMap::new() } else { panel.faults() };
     for (id, e) in broken {
         if !skipped.contains(id) {
             ui.step(Dot::Care, "Extensions", &format!("{id} runs, but something in it failed once: {}. The panel keeps that note until you switch it off and on: byp off {id}, then byp on {id}", e.error.trim_end_matches('.')));
             continue;
         }
-        ui.step(Dot::Bad, "Extensions", &format!("{id}: {}", e.error));
+        ui.step(Dot::Bad, "Extensions", &format!("{id}: {}{}", faults.get(id).map_or(String::new(), |(file, line)| format!("{file}, line {line}: ")), e.error));
         fixes.push((format!("{id} does not start. The panel skips it."), format!("byp off {id}")));
     }
     for (id, why) in &look.state.invalid {
@@ -2111,9 +2167,10 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
         ui.step(Dot::Bad, "Queue", "the worker has stopped, so mail and tasks are waiting");
         fixes.push(("Start the worker again.".into(), "byp doctor --fix".into()));
     }
-    storage(panel, ui, &mut fixes);
-    // The panel works, so this is no fault: whoever watches "healthy" gets no alarm.
-    let hint = packed(panel, ui);
+    // Both are advice, and the panel works without it. Whoever watches "healthy" gets no alarm.
+    let mut hint = Vec::new();
+    storage(panel, ui, &mut hint);
+    hint.extend(packed(panel, ui));
     let hints: Vec<Value> = hint.iter().map(|(why, fix)| json!({"reason": why, "command": fix})).collect();
     if !look.state.crashed {
         let ids = with_pages(&look.state);
@@ -2165,7 +2222,14 @@ pub fn doctor(panel: &Panel, store: &Store, ui: &mut Ui, options: &Options) -> D
     if fixes.is_empty() {
         ui.line(&ui.bold("Nothing to fix."));
     }
-    for (why, fix) in fixes.iter().chain(&hint) {
+    for (why, fix) in &fixes {
+        ui.line(&format!("{why} {}", ui.cmd(fix)));
+    }
+    if !hint.is_empty() {
+        ui.line("");
+        ui.line(&ui.bold("Not a fault, but better:"));
+    }
+    for (why, fix) in &hint {
         ui.line(&format!("{why} {}", ui.cmd(fix)));
     }
     let data: Vec<Value> = fixes.iter().map(|(why, fix)| json!({"reason": why, "command": fix})).collect();
@@ -2435,7 +2499,7 @@ pub fn theme(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options:
         card(ui, &package, &content_hash(&package.files));
         inspect(ui, &package, options.allow_design)?;
         let id = package.manifest.id.clone();
-        agree_to_source(ui, store, &look.state, &id, origin.as_ref().map_or(Source::Plain, Source::GitHub), options)?;
+        agree_to_source(ui, store, &look.state, Some(&package.manifest), &id, origin.as_ref().map_or(Source::Plain, Source::GitHub), options)?;
         agree_to_older(ui, &look.state, &package.manifest, options)?;
         packages = complete(&look.state, list_for_warnings(ui, options).as_ref(), vec![package], options.own)?;
         id

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.6.0
+
+**For everybody**
+
+- **Health**, a new tab of the page Byteprint: whether the database, the cache, background work, the scheduler, mail and the disk work, whether the panel can
+  write its files, and what extensions are doing right now. In plain words, and it changes nothing
+- **Log**, beside it: the panel's own log, newest first, to search and to filter. Passwords, keys, tokens and addresses are taken out before the panel sends it
+- An extension of **another author** with the same name no longer replaces yours without asking, neither in the terminal nor on the page
+- When the file of an extension's page does not arrive, its page says so and opens by itself once the file is there, instead of staying empty
+- A list or a download that answers "busy" for a moment is asked again before `byp` or the page gives up, and `byp` says that it was busy
+- Somebody who opened the panel in the second an update stopped it no longer switches off the good version that came back
+- `byp doctor` keeps hints apart from faults. A panel with hints only is healthy
+
+**For builders**
+
+- **Mistakes in PHP stop `byp validate`, `byp build` and `byp package`**, with file and line. Without PHP on your computer `byp lab` or the image of the panel
+  reads it. A file that stops the panel at the start is named with its line too
+- **`byp build` also checks the types now**, as `byp package` always did. An extension that built with mistakes in its types stops there
+- TypeScript names the file in your own folder. The version, the rights, the class of the provider and your own classes behind `use` are checked too
+- **Languages**: `data.languages` in `conf.yml`, one file for each, for pages, PHP, the settings and the menu
+- **`byp sdk`** shows everything `@pterodactyl/sdk` has, and `byp init` sets up your editor with its types
+- **`byp lab`** has `remove`, and `--name`, `--port`, `--memory` and `--cpus` for more than one
+- **Work that others see**: one shared way to say what an extension is doing, to stop it, and to ask who is at work on a server.
+  `$byteprint->job()`, or three events that need nothing but the panel
+- The start `full` is full: a table, a right, two languages
+
 ## 0.5.0
 
 - **Everything from the panel.** The page Byteprint installs, updates and removes extensions itself. The terminal is needed once, to bring

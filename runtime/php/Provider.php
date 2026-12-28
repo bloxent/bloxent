@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Pterodactyl\Events\Extensions\ExtensionRemoving;
 use Pterodactyl\Extensions\ExtensionProvider;
+use Pterodactyl\Models\Server;
+use Pterodactyl\Models\User;
 use Pterodactyl\Services\Extensions\ExtensionRepository;
 use Pterodactyl\Services\Extensions\ExtensionSettingDefinition;
 use Pterodactyl\Services\Extensions\ExtensionSettingsDefinition;
@@ -41,10 +43,15 @@ class Provider extends ExtensionProvider
         $this->registerWebRoutes(__DIR__.'/routes/web.php');
 
         $this->loadExtensionViews();
+        $this->loadExtensionTranslations();
         View::composer('ext-__ID__::*', function ($view): void {
             $library = $this->app->make(Library::class);
             $view->with($view->getData() + ['blueprint' => $library, 'byteprint' => $library, 'root' => '/panel/__ID__']);
         });
+
+        // Whether it is at work at a server, and a person who wants it to stop: docs/shared.md.
+        Event::listen('byteprint.working', fn (Server $server): array => Jobs::answer($server));
+        Event::listen('byteprint.cancel', fn (string $extension, string $job, User $user): ?bool => Jobs::cancel($extension, $job, $user));
 
         if ($conf['settings'] !== []) {
             $this->registerSettings(new ExtensionSettingsDefinition($this->settings(), array_map($this->setting(...), $conf['settings'])));

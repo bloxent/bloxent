@@ -54,7 +54,8 @@ from its own entry under Admin.
     python bench/parts.py <byp> <new folder>      # all 78 parts taken into one theme still build
     sh bench/linux.sh                             # install line, menu and a panel without Docker
 
-`sh bench/rights.sh <byp for Linux>` proves that root's rights stay with root. Each part takes one to two minutes. The bench panels hold invented data only.
+`docker exec -i -u nginx <panel> php < bench/store.php` tries the page Byteprint; `log.php`, `health.php` and `jobs.php` beside it try the log, Health and the
+shared work. `sh bench/rights.sh <byp for Linux>` proves that root's rights stay with root. Each part takes one to two minutes. The bench panels hold invented data only.
 
 ## When the panel gets a new version
 

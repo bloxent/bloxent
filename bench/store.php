@@ -103,6 +103,25 @@ try {
     exec('php artisan byteprint:look storetest', $out, $code);
     $is('and what is back runs', $code, 0);
 
+    // Somebody who met a version that is gone does not switch off the one that is back.
+    $file = $app->make(ExtensionRepository::class)->directory().'/storetest/extension.json';
+    $good = file_get_contents($file);
+    $met = function () use ($app, $file): void {
+        (new ReflectionMethod(Byteprint\Admin\Guard::class, 'ended'))->invoke(null, $app, 'Declaration of x', dirname($file).'/src/V100.php');
+        $app->make(ExtensionRepository::class)->flushDiscovery();
+    };
+    $app->make(ExtensionRepository::class)->flushDiscovery();
+    $app->make(ExtensionRepository::class)->discovered();
+    file_put_contents($file, str_replace('"1.0.0"', '"1.0.9"', $good));
+    $met();
+    $is('a late one leaves the version that came after it', $on(), true);
+    file_put_contents($file, $good);
+    $app->make(ExtensionRepository::class)->flushDiscovery();
+    $met();
+    $is('one that is still there is switched off', $on(), false);
+    Artisan::call('p:extension:enable', ['id' => 'storetest']);
+    $is('and on again', $on(), true);
+
     // At night: not again what did not work.
     $late();
     $offer($pack('1.2.0', 'throw new \RuntimeException("x");'), ['version' => '1.2.0']);
@@ -140,8 +159,38 @@ try {
     $is('no file at all', $ask('bring', Request::create('/', 'POST'))['why'] ?? null, 'upload');
     $seen = $ask('bring', $file($pack('1.3.0'), true));
     $is('looking changes nothing', [$seen['here'] ?? null, $version()], ['1.3.0', '1.3.0']);
+
+    // The same name, made by somebody else.
+    $bob = ['author' => 'Bob'];
+    $agree = Request::create('/', 'POST', ['author' => '1']);
+    $offer($pack('1.4.0', '', 'storetest', $bob), ['version' => '1.4.0']);
+    $other = $get();
+    $is('the work of another author asks first', [$other['why'] ?? null, $other['installed'] ?? null, $other['offered'] ?? null, $version()], ['author', null, 'Bob', '1.3.0']);
+    $offer($pack('1.4.0', '', 'storetest', $bob), ['version' => '1.4.0']);
+    $is('at night it does not come at all', [Artisan::call('byteprint:update', ['id' => 'storetest']), $version()], [1, '1.3.0']);
+    $is('a file of another author says so when it is looked at', $ask('bring', $file($pack('1.4.0', '', 'storetest', $bob), true))['other'] ?? null, ['installed' => null, 'offered' => 'Bob']);
+    $is('and does not come in without a word', [$ask('bring', $file($pack('1.4.0', '', 'storetest', $bob)))['why'] ?? null, $version()], ['author', '1.3.0']);
+    $offer($pack('1.4.0', '', 'storetest', $bob), ['version' => '1.4.0']);
+    $is('it comes when somebody agrees', [$ask('get', $agree, 'storetest')['after'] ?? null, $version()], ['1.4.0', '1.4.0']);
+    $offer($pack('1.5.0', '', 'storetest', ['author' => ' bob ']), ['version' => '1.5.0']);
+    $is('the same author never asks', [$get()['after'] ?? null, $version()], ['1.5.0', '1.5.0']);
+
+    // A server that is busy for a moment, first for the list, then for the file.
+    $offer($path = $pack('1.6.0', '', 'storetest', $bob), ['version' => '1.6.0']);
+    $bytes = file_get_contents($path);
+    $body = json_encode(['format' => 1, 'extensions' => [['id' => 'storetest', 'name' => 'Store test', 'version' => '1.6.0', 'file' => 'https://list.test/a.pteroext', 'sha256' => hash('sha256', $bytes)]]]);
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::fake(['list.test/list.json' => Http::sequence()->push('', 503)->push($body), 'list.test/a.pteroext' => Http::sequence()->push('', 503)->push('', 502)->push($bytes)]);
+    $is('busy for a moment is asked again', [$get()['after'] ?? null, $version()], ['1.6.0', '1.6.0']);
+    $offer($pack('1.7.0', '', 'storetest', $bob), ['version' => '1.7.0']);
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::fake(['list.test/*' => Http::response('', 503)]);
+    $app->make(Shelf::class)->read(true);
+    $is('busy all the time says so and changes nothing', [$get()['why'] ?? null, $version()], ['away', '1.6.0']);
+    $offer($pack('1.6.0', '', 'storetest', $bob), ['version' => '1.6.0']);
+
     $is('it cannot remove itself', $ask('remove', Request::create('/', 'POST'), 'byteprint', $app->make(RemovesExtensions::class))['why'] ?? null, 'own');
-    $is('removed', [$ask('remove', Request::create('/', 'POST'), 'storetest', $app->make(RemovesExtensions::class))['before'] ?? null, $version(), is_dir('/app/extensions/storetest'), Before::file('storetest')], ['1.3.0', null, false, null]);
+    $is('removed', [$ask('remove', Request::create('/', 'POST'), 'storetest', $app->make(RemovesExtensions::class))['before'] ?? null, $version(), is_dir('/app/extensions/storetest'), Before::file('storetest')], ['1.6.0', null, false, null]);
 } finally {
     rescue(fn () => $app->make(RemovesExtensions::class)->remove('storetest'), null, false);
     Before::forget('storetest');
