@@ -1206,7 +1206,7 @@ mod tests {
         std::fs::create_dir_all(&project).unwrap();
         std::fs::create_dir_all(&other).unwrap();
         std::fs::write(other.join("keep"), "x").unwrap();
-        let made = Made { files: Files::from([("a.txt".to_string(), b"a".to_vec())]), warnings: Vec::new() };
+        let made = Made { files: Files::from([("a.txt".to_string(), b"a".to_vec())]), warnings: Vec::new(), names: Names::default() };
         // The whole folder is a link, then one inside it.
         std::os::unix::fs::symlink(&other, project.join(MADE)).unwrap();
         assert!(made.write(&project).unwrap_err().contains("is a link"));

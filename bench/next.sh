@@ -6,8 +6,7 @@
 #                                            opened when something breaks, a word more only for what is new, closed when all is well
 # Needs Docker, git and python3, and for say also gh. Everything it makes is called $BENCH.
 set -euo pipefail
-cd "$(dirname "$0")"
-do=$1; mkdir -p "$2"; to=$(cd "$2" && pwd); export BENCH=${BENCH:-byteprint-next} PORT=${PORT:-58290}
+do=$1; mkdir -p "$2"; to=$(cd "$2" && pwd); cd "$(dirname "$0")"; export BENCH=${BENCH:-byteprint-next} PORT=${PORT:-58290}
 panel=$BENCH-panel-1; inside() { docker exec -i "$panel" "$@"; }
 if [ "$do" = build ]; then
     # The source calls itself "canary", which no extension can compare. 2.0-develop leads to 2.0.99, later than all its releases.
