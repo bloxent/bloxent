@@ -1,18 +1,16 @@
 # Byteprint
 
-Install, update and undo extensions and themes for **Pterodactyl v2**, and build your own. By Zrzur.
+Your game panel, complete: more than fifty extensions for **Pterodactyl v2** and a look where every server is a world of its own.
+Free, installed with one line, and taken back with one. By Zrzur.
 
-![The page of Byteprint in the admin area: the newest extensions, each installed with one press, and a file of your own](art/page.webp)
+![A panel with Byteprint: every server stands in the landscape of its game, with its load and its buttons](art/panel.webp)
 
-The panel can install an extension by itself, but it does not look at the result: one that crashes the panel is
-reported as installed. `byp` looks. If the panel is worse afterwards, everything goes back.
+- **For your game:** pages of their own for Rust, ARK, FiveM, Palworld, Counter-Strike 2, Garry's Mod and more, and for Minecraft versions, plugins, mods, worlds and players
+- **For every server:** files, backups, settings, logs that say why it does not start, alerts, plans, statistics
+- **For the owner:** tickets, roles, domains, news, a status page, many machines at once
+- **In seven languages:** English, Arabic, German, French, Spanish, Russian and Chinese
 
-    $ byp install good-1.1.0.byp
-    ● Package    3 files
-    ● Design     keeps your theme
-    ● Restore    point saved
-    ● Install    Good: the panel stopped working, the page does not answer any more
-    ● Good was not installed. Your panel is as it was before.
+[See every extension with pictures on the website](https://byteprinthq.github.io/).
 
 > **This is young.** The first public version came out in December 2026. What it was tried with, and what not, stands under
 > [Good to know before you start](#good-to-know-before-you-start). Try it on a copy of your panel first, or save one with `byp backup`.
@@ -44,6 +42,8 @@ Either way you do this once. From then on everything happens in the panel, on th
 one press, updates one by one, all together or by themselves at night, your own `.pteroext` files by dropping them on the page, the version before
 when you do not like the new one, and the updates of Byteprint itself.
 
+![The page of Byteprint in the admin area: the newest extensions, each installed with one press, and a file of your own](art/page.webp)
+
 **Health** on that page says in plain words whether what the panel stands on works, and what extensions are doing right now:
 
 ![Health: database, cache, background work, scheduler, mail, disk and files, each with a dot and a sentence](art/health.webp)
@@ -56,6 +56,18 @@ On the machine you get any extension with the address of its page on GitHub, or 
 
     byp install https://github.com/byteprinthq/saves
     byp install saves
+
+## It looks at the result
+
+The panel can install an extension by itself, but it does not look at the result: one that crashes the panel is
+reported as installed. `byp` looks. If the panel is worse afterwards, everything goes back.
+
+    $ byp install good-1.1.0.byp
+    ● Package    3 files
+    ● Design     keeps your theme
+    ● Restore    point saved
+    ● Install    Good: the panel stopped working, the page does not answer any more
+    ● Good was not installed. Your panel is as it was before.
 
 ## If you run a panel
 

@@ -63,6 +63,7 @@ jobs:
       fail-fast: false
       matrix: { runs-on: [ubuntu-latest, ubuntu-22.04, ubuntu-24.04-arm] }
     runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 15 # takes 3; once a machine of GitHub's hung for half an hour
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
