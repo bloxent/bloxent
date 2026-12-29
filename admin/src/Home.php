@@ -46,6 +46,8 @@ class Home
             'did' => (array) $own->get('did'),
             'nightly' => (bool) $own->get('nightly'),
             'before' => (object) $this->before($extensions),
+            // The last step of several, as far as it can still go back.
+            'step' => ['time' => Before::step()['time'], 'count' => count(Step::open($extensions))],
             'games' => $this->games(),
             'waiting' => $this->waiting($extensions),
             'icons' => hash('xxh3', $extensions->discovered()->map(fn (ExtensionManifest $one): string => "$one->id $one->version")->implode(',')),

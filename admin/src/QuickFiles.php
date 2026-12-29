@@ -28,7 +28,8 @@ class QuickFiles extends Filesystem
     private function within(string $directory, string $below = ''): array
     {
         $found = [];
-        foreach (scandir($directory) ?: [] as $name) {
+        // Of an extension that is being replaced the folder can be gone since the panel saw it.
+        foreach (@scandir($directory) ?: [] as $name) {
             if ($name[0] === '.') {
                 continue;
             }

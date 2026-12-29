@@ -5,7 +5,7 @@ import { Dot, Face, Icon, Said } from './ui.js';
 import { has, list, nameOf, t } from './words.js';
 
 const at = '/api/admin/extensions/byteprint';
-let state = { waiting: [], now: null, ended: [], count: 0 };
+let state = { waiting: [], now: null, more: [], ended: [], count: 0 };
 const heard = new Set();
 const set = (next) => {
     state = { ...state, ...next };
@@ -26,7 +26,7 @@ export function reason(error) {
 const strangers = ({ installed, offered }) => t('otherAuthor', { installed: installed ?? t('nobodyNamed'), offered: offered ?? t('nobodyNamed') });
 
 const send = ({ kind, id, version, file, author }) => {
-    if (kind !== 'file') return http.post(`${at}/${kind}/${id}`, { version, author }, { timeout: 300000 });
+    if (kind !== 'file') return http.post(`${at}/${kind}/${id}`, { version, author: author === true }, { timeout: 300000 });
     const form = new FormData();
     form.append('package', file);
     if (author) form.append('author', '1');
@@ -34,25 +34,42 @@ const send = ({ kind, id, version, file, author }) => {
     return http.post(`${at}/file`, form, { timeout: 300000 });
 };
 
+/** Updates pressed together are one step: a few in one request, and one way back for all of them. The page itself goes last and alone. */
+const own = (one) => one.id === 'byteprint';
+// What comes from the list names its author in the same word. Only true is the reader's yes to another one.
+const updates = (one) => one.kind === 'get' && one.update && one.author !== true;
+const AT_A_TIME = 8;
+const several = async (some, step) => {
+    const { data } = await http.post(`${at}/several`, { step, extensions: some.map(({ id, version }) => ({ id, version })) }, { timeout: 300000 });
+
+    return some.map((one) => {
+        const end = data.ended.find((other) => other.id === one.id);
+
+        return end?.why || !end ? { ...one, good: false, ...reason({ response: { data: end ?? { why: 'failed' } } }) } : { ...one, ...end, good: true };
+    });
+};
+
 let refresh = () => Promise.resolve();
 /** Each: { kind: get, file, back or remove, id, name, version }. What is in the row already is not taken twice. */
 export async function start(some, again) {
     refresh = again;
-    const there = [state.now, ...state.waiting].filter(Boolean).map((one) => one.id);
+    const there = [state.now, ...state.more, ...state.waiting].filter(Boolean).map((one) => one.id);
     const fresh = some.filter((one) => !there.includes(one.id));
     if (state.now) return set({ waiting: [...state.waiting, ...fresh], count: state.count + fresh.length });
-    set({ waiting: fresh, ended: [], count: fresh.length });
+    const step = fresh.filter(updates).length > 1 ? Math.floor(Date.now() / 1000) : 0;
+    set({ waiting: [...fresh.filter((one) => !own(one)), ...fresh.filter(own)], ended: [], count: fresh.length });
     while (state.waiting.length) {
-        const [now, ...waiting] = state.waiting;
-        set({ now, waiting });
-        let end;
+        const [now] = state.waiting;
+        const some = step && updates(now) ? (own(now) ? [now] : state.waiting.filter((one) => updates(one) && !own(one)).slice(0, AT_A_TIME)) : [now];
+        set({ now, more: some.slice(1), waiting: state.waiting.filter((one) => !some.includes(one)) });
+        let ends;
         try {
-            end = { ...now, ...(await send(now)).data, good: true };
-            if (end.trouble) end = { ...end, good: false, text: t('why_trouble'), note: end.trouble };
+            ends = step && updates(now) ? await several(some, step) : [{ ...now, ...(await send(now)).data, good: true }];
+            ends = ends.map((end) => (end.trouble ? { ...end, good: false, text: t('why_trouble'), note: end.trouble } : end));
         } catch (error) {
-            end = { ...now, good: false, before: undefined, ...reason(error) };
+            ends = some.map((one) => ({ ...one, good: false, before: undefined, ...reason(error) }));
         }
-        set({ ended: [...state.ended, end] });
+        set({ ended: [...state.ended, ...ends], more: [] });
     }
     // The old page would go on talking to a new version of itself.
     if (state.ended.some((one) => one.good && one.id === 'byteprint')) return location.reload();
@@ -62,8 +79,8 @@ export async function start(some, again) {
 
 /** A press that puts one into the row and shows where it is. */
 export function Act({ one, kind = 'get', main = true, refresh, children }) {
-    const { now, waiting } = useWork();
-    const works = now?.id === one.id;
+    const { now, more, waiting } = useWork();
+    const works = now?.id === one.id || more.some((other) => other.id === one.id);
     const waits = waiting.some((other) => other.id === one.id);
 
     return h('button', { type: 'button', className: `${main ? 'byp-main' : 'byp-quiet'} byp-act`, disabled: works || waits, 'aria-busy': works, onClick: () => start([{ ...one, kind, name: nameOf(one) }], refresh) },
@@ -71,7 +88,7 @@ export function Act({ one, kind = 'get', main = true, refresh, children }) {
 }
 
 export function Bar() {
-    const { now, ended, count } = useWork();
+    const { now, more, ended, count } = useWork();
     const [shut, setShut] = useState(null);
     useEffect(() => {
         if (!now) return;
@@ -90,7 +107,7 @@ export function Bar() {
             one.note && h('details', { className: 'byp-details' }, h('summary', {}, t('technical')), h('code', { dir: 'ltr' }, one.note)))));
 
     return h('section', { className: 'byp-bar', role: 'status', 'aria-label': t('changes') },
-        now ? h('div', { className: 'byp-bar-now' }, h(Face, { key: now.id, id: now.id, icon: null, size: 32 }), h('p', {}, h('strong', {}, t(`do_${now.kind}`, { name: now.name })), count > 1 && h('span', { className: 'byp-soft' }, t('step', { number: Math.min(ended.length + 1, count), all: count }))))
+        now ? h('div', { className: 'byp-bar-now' }, h(Face, { key: now.id, id: now.id, icon: null, size: 32 }), h('p', {}, h('strong', {}, more.length > 0 ? t('do_several', { count: more.length + 1 }) : t(`do_${now.kind}`, { name: now.name })), count > 1 && h('span', { className: 'byp-soft' }, t('step', { number: Math.min(ended.length + 1 + more.length, count), all: count }))))
             : h('div', { className: 'byp-bar-now' },
                 h('div', { className: 'byp-bar-text' },
                     good.length > 0 && h('p', {}, h(Dot, { tone: 'good' }), h('strong', {}, good.length === 1 ? t(`did_${good[0].kind}`, { name: good[0].name, version: good[0].after ?? '' }) : t('did', { count: good.length }))),

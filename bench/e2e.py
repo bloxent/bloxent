@@ -1,4 +1,4 @@
-"""Runs blx against the real test panel. Usage: python e2e.py <blx> <safety|data|setup|build|themes|admin|conf|conf2|v1|tutorial|recipes|owners|stops|over|leftovers|github|review|names|checks|whole|cutoff|killed|all> [project]   (panel: up.sh)"""
+"""Runs blx against the real test panel. Usage: python e2e.py <blx> <safety|data|setup|build|themes|admin|conf|conf2|v1|tutorial|recipes|owners|stops|over|leftovers|github|review|names|checks|whole|cutoff|killed|many|cuts|all> [project]   (panel: up.sh)"""
 import atexit
 import base64
 import hashlib
@@ -80,7 +80,7 @@ def f(name):
 
 start = time.time()
 # A clean slate: only the known test extensions are removed.
-box("cd /app && PTERODACTYL_EXTENSIONS_ENABLED=false php artisan p:theme:reset; for i in byteprint bloxent server-notes my-recipes my-tool oldcats odd-one redirect todolistannounce pteromonaco darkenate e2e-look e2e-shape first-look harbor my-panel new-shape demo-message demo-page demo-full demo-backend announcements needs-good good notes bad-migration root-one root-two syntax clean-style repaints throws kills; do [ -d extensions/$i ] || continue; "
+box("cd /app && PTERODACTYL_EXTENSIONS_ENABLED=false php artisan p:theme:reset; for i in byteprint bloxent server-notes my-recipes my-tool oldcats odd-one redirect todolistannounce pteromonaco darkenate e2e-look e2e-shape first-look harbor my-panel new-shape demo-message demo-page demo-full demo-backend announcements needs-good good notes bad-migration root-one root-two syntax clean-style repaints throws kills many-b many-a many-c many-d many-e many-f many-g many-h many-i many-j many-k; do [ -d extensions/$i ] || continue; "
     "PTERODACTYL_EXTENSIONS_ENABLED=false php artisan p:extension:disable $i; PTERODACTYL_EXTENSIONS_ENABLED=false php artisan p:extension:remove $i -n; done; rm -rf storage/app/byteprint/my-recipes")
 sql("drop table if exists bench_notes, bench_note_tags, server_notes, my_recipes_tips, my_tool_things, bench_later; delete from migrations where migration like '%note%' or migration like '%my_recipes%' or migration like '%my_tool%'")
 check("starts empty", exts() == {}, exts())
@@ -1664,6 +1664,157 @@ def killed():
         again = True
 
 
+def many(cuts=False):
+    """Several at once behind one way back: updates and installs, with a bad one, with one that is off, with a theme. cuts: the same cut off at several places."""
+    here = pathlib.Path(tempfile.mkdtemp())
+    letters = "abcdefghijk"
+
+    def made(name, version, boot="", needs=None, moves=False):
+        """An extension of its own, made from the good one. "many-c" 1.0.0 becomes many-c-1.0.0.blx."""
+        word = "Many" + name[-1].upper()
+        file = here / f"{name}-{version}.blx"
+        with zipfile.ZipFile(f("good")) as old, zipfile.ZipFile(file, "w") as new:
+            for n in old.namelist():
+                data = old.read(n).decode().replace("Good", word).replace("'good'", f"'{name}'").replace('"good"', f'"{name}"').replace("1.0.0", version)
+                if n == "extension.json":
+                    data = json.loads(data)
+                    data["version"], data["requires"]["extensions"] = version, needs or {}
+                    data["requires"]["panel"] = "^2.0.0"
+                    data = json.dumps(data)
+                if boot and n.endswith("Provider.php"):
+                    data = data.replace("$this->registerApiRoutes();", f"$this->registerApiRoutes(); {boot}")
+                new.writestr(n.replace("Good", word), data)
+            if moves:
+                new.writestr("database/migrations/2026_03_01_000001_create_bench_later.php",
+                             "<?php\nuse Illuminate\\Support\\Facades\\Schema;\nreturn new class extends Illuminate\\Database\\Migrations\\Migration {\n"
+                             "    public function up(): void { Schema::create('bench_later', fn ($t) => $t->id()); }\n    public function down(): void { Schema::dropIfExists('bench_later'); }\n};\n")
+        return file
+
+    def lists(*files):
+        rows = []
+        for file in files:
+            data = file.read_bytes()
+            m = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("extension.json"))
+            rows.append({"id": m["id"], "name": m["name"], "version": m["version"], "file": file.name, "sha256": hashlib.sha256(data).hexdigest()})
+        (here / "list.json").write_text(json.dumps({"format": 1, "extensions": rows}), encoding="utf-8")
+        return {"BLX_DIRECTORY": str(here / "list.json")}
+
+    def files_there():
+        return box("cd /app/extensions && find . -type f | sort | xargs sha256sum | sha256sum").strip()
+
+    rows = lambda: sql("select concat(identifier, version, enabled) from extensions order by identifier")
+    begun = lambda: len(points())
+    versions = lambda: {i: e[0] for i, e in exts().items()}
+    needs = {"many-b": {"many-a": "^1.0"}}
+    old = [made(f"many-{x}", "1.0.0", needs=needs.get(f"many-{x}")) for x in letters]
+
+    if not cuts:
+        # Several files in one line. What is needed goes in first, whatever the order.
+        c, r = blx("install", old[1], old[0], *old[2:], "--yes")
+        check("several files in one line", c == 0 and len(exts()) == 11 and all(e[1] and not e[2] for e in exts().values()) and [one["id"] for one in r["data"]][:2] == ["many-b", "many-a"], [r, exts()])
+        check("with one point", begun() == 1 and len(points()[-1]["changes"]) == 11, points())
+        c, r = blx("undo", "--yes")
+        check("and one undo takes all of them out", c == 0 and exts() == {} and rows() == [] and up(), [r, exts()])
+        c, r = blx("install", old[0], here / "missing.blx", "--yes")
+        check("one that cannot be read stops all before the first change", c == 1 and "Nothing was changed" in r["error"] and exts() == {}, r)
+        c, r = blx("install", old[0], f("kills"), old[2], "--yes")
+        check("a bad file does not hold back the others", c == 1 and set(exts()) == {"many-a", "many-c"} and "kills" in r["error"] and up(), [r, exts()])
+        blx("undo", "--yes")
+        check("undo after that", exts() == {} and up(), exts())
+
+    # The normal case: everything is newer, one is off, a table comes along, one has settings
+    blx("install", *old, "--yes"), blx("off", "many-d")
+    sql("insert into extension_settings (extension, `key`, value) values ('many-c', 'colour', '\"blue\"')")
+    before, was, whole = exts(), rows(), files_there()
+    new = [made(f"many-{x}", "1.1.0", needs=needs.get(f"many-{x}"), moves=x == "e") for x in letters]
+    if not cuts:
+        env, n = lists(*new), begun()
+        c, r = blx("update", "--dry-run", env=env)
+        check("a dry run names all and changes nothing", c == 0 and len(r["data"]["available"]) == 11 and rows() == was and begun() == n, r)
+        c, r = blx("update", env=env)
+        check("all are updated", c == 0 and sorted(r["data"]["updated"]) == sorted(before) and set(versions().values()) == {"1.1.0"} and up(), [r, exts()])
+        check("the one that was off stays off", not exts()["many-d"][1] and all(e[1] for i, e in exts().items() if i != "many-d"), exts())
+        check("in one step, with a copy of the database", begun() == n + 1 and points()[-1]["command"] == "update" and len(points()[-1]["changes"]) == 11 and points()[-1]["database"], points()[-2:])
+        check("settings stay", sql("select value from extension_settings where extension = 'many-c'") == ['"blue"'])
+        c, words = told("history")
+        check("the history says it in one line", c == 0 and "update" in words, words)
+        c, r = blx("undo", "--yes")
+        check("one undo brings back every version, on and off", c == 0 and exts() == before and rows() == was and up(), [r, exts()])
+        check("and every file as it was", files_there() == whole, box("ls /app/extensions"))
+        check("the settings are still there", sql("select value from extension_settings where extension = 'many-c'") == ['"blue"'])
+
+        # Bad ones, each of another kind, and one that needs a bad one
+        for kind, boot in (("throws", "throw new \\RuntimeException('Broken on purpose');"), ("ends PHP", "exit(1);")):
+            bad = [made(f"many-{x}", "1.2.0", boot=boot if x == "c" else "", needs=needs.get(f"many-{x}")) for x in letters]
+            n = begun()
+            c, r = blx("update", env=lists(*bad))
+            now = versions()
+            check(f"one that {kind} stays on its old version, the others are updated", c == 1 and now.pop("many-c") == "1.0.0" and set(now.values()) == {"1.2.0"} and exts()["many-c"][1:] == (True, "") and up(), [r, exts()])
+            check("it is named, with the numbers", "10 updated, 1 kept" in r["error"] and "many-c" in json.dumps(r["steps"]).lower().replace("manyc", "many-c"), r)
+            check("still one point, without the bad one", begun() == n + 1 and "many-c" not in {x["id"] for x in points()[-1]["changes"]} and len(points()[-1]["changes"]) == 10, points()[-1])
+            c, r = blx("undo", "--yes")
+            check("undo takes the good ones back", c == 0 and exts() == before and files_there() == whole and up(), [r, exts()])
+        leads = [made("many-a", "1.2.0", boot="throw new \\RuntimeException('x');"), made("many-b", "1.2.0", needs={"many-a": "^1.2"}), made("many-c", "1.2.0")]
+        c, r = blx("update", env=lists(*leads))
+        check("what needs a bad one stays as well", c == 1 and [versions()[f"many-{x}"] for x in "abc"] == ["1.0.0", "1.0.0", "1.2.0"] and up(), [r, exts()])
+        blx("undo", "--yes")
+        check("and back", exts() == before, exts())
+        c, r = blx("update", "many-a", "many-f", env=lists(*new))
+        check("only those named", c == 0 and sorted(r["data"]["updated"]) == ["many-a", "many-f"] and sorted(i for i, v in versions().items() if v == "1.1.0") == ["many-a", "many-f"], [r, exts()])
+        blx("undo", "--yes")
+
+    # A theme among them that everybody sees, and the page Bloxent
+    folder = os.getcwd()
+    os.chdir(here)
+    blx("create", "e2e-look", "--template", "theme")
+    blx("package", "e2e-look")
+    os.chdir(folder)
+    first = next(here.rglob("e2e-look*.blx"))
+    later = here / "e2e-look-0.2.0.blx"
+    with zipfile.ZipFile(first) as z, zipfile.ZipFile(later, "w") as w:
+        for name in z.namelist():
+            w.writestr(name, z.read(name).replace(b"0.1.0", b"0.2.0") if name == "extension.json" else z.read(name))
+    blx("theme", first), blx("admin", "--only-tool")
+    own = exts()["byteprint"][0]
+    box(f"sed -i 's/\"version\": *\"{own}\"/\"version\": \"0.5.0\"/' extensions/byteprint/extension.json")
+    sql("update extensions set version = '0.5.0' where identifier = 'byteprint'")
+    box("cd /app && php artisan cache:clear")
+    before, whole, n = exts(), files_there(), begun()
+    env = lists(*new, later)
+    c, r = blx("update", env=env)
+    check("theme and page come in the same step", c == 0 and exts()["e2e-look"][0] == "0.2.0" and exts()["byteprint"][0] == own and "byteprint" in r["data"]["updated"] and worn() == "e2e-look" and begun() == n + 1, [r, exts()])
+    check("the page knows about it", noted("state")["points"][0]["command"] == "update" and noted("state")["cut"] == [], noted("state"))
+    c, r = blx("undo", "--yes")
+    check("one undo for the theme, the page and the rest", c == 0 and exts() == before and worn() == "e2e-look" and files_there() == whole and up(), [r, exts()])
+
+    # Cut off the hard way: while it is kept, early, in the middle and at the end
+    def cut(at):
+        p = subprocess.Popen([BLX, "update", "--yes"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**ENV, **env})
+        swapped = lambda: int(box("grep -l '\"version\": *\"1.1.0\"' /app/extensions/many-*/extension.json 2>/dev/null | wc -l") or 0)
+        while p.poll() is None and (len(list(pathlib.Path(HOME).rglob("point.json"))) <= n if at == 0 else swapped() < at):
+            time.sleep(0.03)
+        cut_off = p.poll() is None
+        p.kill(), p.wait()
+        return cut_off
+    for at in (0, 1, 5, 9, 11) if cuts else ():
+        n = begun()
+        check(f"cut off with {at} or more swapped", cut(at))
+        check("the panel answers at once", up())
+        time.sleep(15)
+        check("and a little later", up())
+        if at in (1, 9):
+            c, r = blx("update", "--yes", env=env)
+            check("the same line again ends it", c == 0 and set(v for i, v in versions().items() if i.startswith("many-")) == {"1.1.0"} and up() and not any(e["cut_off"] for e in blx("list")[1]["data"]["extensions"]), [r, exts()])
+            c, r = blx("undo", "--yes")
+        else:
+            c, r = blx("undo", "--cut-off", "--yes")
+        check("back to exactly what was there", c == 0 and exts() == before and files_there() == whole and worn() == "e2e-look" and up(), [r, exts()])
+        check("nothing half done is left", box("ls -d /tmp/byteprint.* /app/extensions/.previous* /app/extensions/.staged* 2>/dev/null") == "" and not blx("list")[1]["data"].get("cut_off"), box("ls -la /app/extensions"))
+    blx("theme", "classic")
+    c, r = blx("remove", "many-b", *[f"many-{x}" for x in letters if x != "b"], "e2e-look", "byteprint", "--yes")
+    check("cleared", c == 0 and exts() == {}, [r, exts()])
+
+
 def checks():
     """Mistakes are named with file and line before a panel sees them, and another author's file never slips in under a name."""
     folder = pathlib.Path(tempfile.mkdtemp())
@@ -1777,7 +1928,7 @@ def everything():
     check(f"one undo takes everything back, {time.time() - begun:.0f} s", c == 0 and exts() == {} and theme() == "classic" and up(), [r, exts()])
 
 
-{"whole": whole, "torn": torn, "cutoff": cutoff, "killed": killed, "all": everything, "admin": admin, "owners": owners, "conf": conf, "conf2": conf2, "v1": v1, "tutorial": tutorial, "recipes": recipes, "safety": safety, "checks": checks, "stops": stops, "over": over, "leftovers": leftovers, "github": github, "review": review, "names": names, "data": data, "setup": setup, "build": build, "themes": themes}[PART]()
+{"whole": whole, "torn": torn, "cutoff": cutoff, "killed": killed, "many": many, "cuts": lambda: many(cuts=True), "all": everything, "admin": admin, "owners": owners, "conf": conf, "conf2": conf2, "v1": v1, "tutorial": tutorial, "recipes": recipes, "safety": safety, "checks": checks, "stops": stops, "over": over, "leftovers": leftovers, "github": github, "review": review, "names": names, "data": data, "setup": setup, "build": build, "themes": themes}[PART]()
 check("nothing left in /tmp", box("ls -d /tmp/byteprint.* 2>/dev/null") == "", box("ls -l /tmp"))
 check("panel up", up())
 print(f"\n{passed} passed, {len(failed)} failed, {time.time() - start:.0f} s", *failed, sep="\n  ")

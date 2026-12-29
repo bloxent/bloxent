@@ -2,10 +2,11 @@
 
 use crate::admin;
 use crate::directory::{Directory, Entry};
-use crate::ops::{self, Done, Look, Options, count};
-use crate::package::{Package, content_hash, design};
+use crate::batch::{Task, install_all};
+use crate::ops::{self, Done, Look, Options, Origins, count};
+use crate::package::{Package, design};
 use crate::panel::{Panel, State};
-use crate::store::{Change, Point, Store};
+use crate::store::{Point, Store};
 use crate::ui::{Dot, Ui};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,8 +18,6 @@ pub const LIST: &str = "https://raw.githubusercontent.com/bloxent/list/main/exte
 pub const ALL: &str = "everything";
 /// Downloads at the same time. More gain nothing and look like an attack to a small host.
 const AT_ONCE: usize = 6;
-/// So many are installed by one start of the panel's command line.
-const AT_A_TIME: usize = 8;
 /// Memory that has to be free besides what the panel uses now, in MB.
 const MEMORY: u64 = 200;
 /// Room for the copy of the database, the logs and the panel itself, besides three times the packages, in MB.
@@ -105,7 +104,7 @@ pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, section: bool, options
     }
 
     let known: BTreeSet<String> = list.newest().iter().map(|e| e.id.clone()).collect();
-    let done = put(panel, store, ui, look, &packages, kit, theme.as_deref(), &mut left)?;
+    let done = put(panel, store, ui, look, packages, kit, theme.as_deref(), &mut left)?;
     if kit == ALL {
         store.memory.everything = Some(known);
         store.save_memory()?;
@@ -160,9 +159,24 @@ fn fitting<'a>(panel: &Panel, list: &Directory, state: &State, ids: impl Iterato
     }).map(|(e, _)| e.clone()).collect())
 }
 
-/// Downloads a few at a time. The address and the checksum come from the list, so GitHub's counted interface is never asked.
 fn fetch(ui: &mut Ui, list: &Directory, entries: &[Entry], left: &mut Left) -> Vec<Package> {
-    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let mut all = Vec::new();
+    for (entry, one) in entries.iter().zip(fetch_all(ui, list, entries)) {
+        match one {
+            Ok(package) => all.push(package),
+            Err(why) => left.push((entry.id.clone(), why)),
+        }
+    }
+    all
+}
+
+/// Downloads a few at a time, each answer in the place of its entry. The address and the checksum come from the list, so GitHub's counted
+/// interface is never asked.
+pub fn fetch_all(ui: &mut Ui, list: &Directory, entries: &[Entry]) -> Vec<Result<Package, String>> {
+    if entries.is_empty() {
+        return Vec::new();
+    }
+    let next = AtomicUsize::new(0);
     let got: Mutex<BTreeMap<usize, Result<Package, String>>> = Mutex::default();
     ui.busy(&format!("Downloading {}", count(entries.len(), "extension")));
     std::thread::scope(|scope| {
@@ -172,19 +186,15 @@ fn fetch(ui: &mut Ui, list: &Directory, entries: &[Entry], left: &mut Left) -> V
                     // One lost connection among forty is nothing special.
                     let one = ops::listed(list, entry, &entry.id).or_else(|_| ops::listed(list, entry, &entry.id));
                     got.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(n, one);
-                    done.fetch_add(1, Ordering::Relaxed);
                 }
             });
         }
     });
-    let mut all = Vec::new();
-    for (n, one) in got.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner) {
-        match one {
-            Ok(package) => all.push(package),
-            Err(why) => left.push((entries[n].id.clone(), why)),
-        }
+    let all: Vec<_> = got.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner).into_values().collect();
+    let good = all.iter().filter(|one| one.is_ok()).count();
+    if good > 0 {
+        ui.step(Dot::Good, "Download", &format!("{}, every checksum is right", count(good, "extension")));
     }
-    ui.step(Dot::Good, "Download", &format!("{}, every checksum is right", count(all.len(), "extension")));
     all
 }
 
@@ -206,83 +216,26 @@ fn in_order(state: &State, mut packages: Vec<Package>, left: &mut Left) -> Vec<P
     order
 }
 
-/// The change itself: one point, one copy of the database, and one look at the panel afterwards.
+/// The change itself, and the look at the end of it.
 #[allow(clippy::too_many_arguments)]
-fn put(panel: &Panel, store: &mut Store, ui: &mut Ui, look: Look, packages: &[Package], kit: &str, theme: Option<&str>, left: &mut Left) -> Result<Vec<String>, String> {
-    let command = format!("kit {kit}");
-    let mut point = store.begin(&command)?;
-    let ids: Vec<&str> = packages.iter().map(|p| p.manifest.id.as_str()).collect();
-    ui.busy("Copying the database");
-    ops::save_database(panel, store, &mut point).map_err(|why| store.failed(&mut point, why))?;
-    // Something can lie there under a name without being installed. That is kept, and goes the careful way.
-    let lying = panel.lying(&ids).map_err(|why| store.failed(&mut point, why))?;
-    let (careful, packages): (Vec<&Package>, Vec<&Package>) = packages.iter().partition(|p| lying.contains(&p.manifest.id));
-    for p in &careful {
-        left.push((p.manifest.id.clone(), format!("something lies there under its name already. By itself, with a copy: blx install {}", p.manifest.id)));
-    }
-    point.changes = packages.iter().map(|p| Change { id: p.manifest.id.clone(), before: None, after: Some(p.manifest.version.clone()), files: false, done: false }).collect();
-    store.write_point(&point)?;
-    ui.step(Dot::Good, "Restore", "point saved, with the database");
-
-    let folder = panel.stage_all(&packages.iter().map(|p| (p.manifest.id.as_str(), p.archive.as_slice())).collect::<Vec<_>>()).map_err(|why| store.failed(&mut point, why))?;
-    let mut bad: BTreeMap<String, String> = BTreeMap::new();
-    for (n, some) in packages.chunks(AT_A_TIME).enumerate() {
-        ui.busy(&format!("Installing, {} of {}", n * AT_A_TIME, packages.len()));
-        let commands: Vec<Vec<String>> = some.iter().map(|p| ["p:extension:install", &format!("{folder}/{}.blx", p.manifest.id), "--replace", "--enable"].map(String::from).to_vec()).collect();
-        for (p, said) in some.iter().zip(panel.many(&commands)) {
-            if let Err(why) = said {
-                bad.insert(p.manifest.id.clone(), why);
-            }
-        }
-    }
-    panel.unstage(&folder);
-
-    ui.busy("Making sure the panel runs");
-    let own: Vec<&str> = packages.iter().map(|p| p.manifest.id.as_str()).collect();
-    let (mut state, mut worse) = look.compare(panel, ui, &own)?;
-    for id in ops::skipped(panel, &state).into_iter().filter(|id| own.contains(&id.as_str())) {
-        let why = state.extensions.get(&id).map(|e| format!("it does not start, \"{}\"", e.error)).unwrap_or_default();
-        bad.entry(id).or_insert(why);
-    }
-    if !bad.is_empty() {
-        ui.busy("Taking out what did not work");
-        take_out(panel, store, &mut point, &bad, &state)?;
-        (state, worse) = look.compare(panel, ui, &own)?;
-    }
-    if let Some(why) = worse {
-        // Which one it was is not to be seen from here. All of them out again, then one after the other.
-        ui.step(Dot::Care, "Again", &format!("together {why}, so they go in one after the other. That takes longer"));
-        let all: BTreeMap<String, String> = point.changes.iter().map(|c| (c.id.clone(), String::new())).collect();
-        take_out(panel, store, &mut point, &all, &state)?;
-        point.result = "failed".into();
-        store.write_point(&point)?;
-        let again: Vec<Package> = packages.iter().filter(|p| !bad.contains_key(&p.manifest.id)).map(|p| Package { manifest: p.manifest.clone(), files: p.files.clone(), archive: p.archive.clone() }).collect();
-        let (done, failed) = ops::one_by_one(panel, store, ui, look, &command, &again)?;
-        left.extend(failed);
-        point = store.points().pop().ok_or("The restore point is gone.")?;
-        point.changes.retain(|c| done.contains(&c.id));
-    }
-    left.extend(bad);
-    for change in &mut point.changes {
-        change.done = true;
-        if let Some(p) = packages.iter().find(|p| p.manifest.id == change.id) {
-            store.memory.prints.insert(change.id.clone(), content_hash(&p.files));
-        }
-    }
-    store.save_memory()?;
-    let done: Vec<String> = point.changes.iter().map(|c| c.id.clone()).collect();
-    point.result = if done.is_empty() { "failed" } else { "done" }.into();
-    store.write_point(&point)?;
-    ui.step(Dot::Good, "Install", &format!("{} running", if done.len() == 1 { "one extension is".into() } else { format!("{} extensions are", done.len()) }));
-    if let Some(theme) = theme.filter(|t| done.iter().any(|id| id == t)) {
+fn put(panel: &Panel, store: &mut Store, ui: &mut Ui, look: Look, packages: Vec<Package>, kit: &str, theme: Option<&str>, left: &mut Left) -> Result<Vec<String>, String> {
+    // Something can lie there under a name without being installed. That is for its owner to decide, one at a time.
+    let lying = panel.lying(&packages.iter().map(|p| p.manifest.id.as_str()).collect::<Vec<_>>())?;
+    let (careful, packages): (Vec<Package>, Vec<Package>) = packages.into_iter().partition(|p| lying.contains(&p.manifest.id));
+    left.extend(careful.into_iter().map(|p| {
+        let why = format!("something lies there under its name already. By itself, with a copy: blx install {}", p.manifest.id);
+        (p.manifest.id, why)
+    }));
+    let mut batch = install_all(panel, store, ui, look, &Task { command: &format!("kit {kit}"), packages: &packages, from: Origins::new(), whole: false, off: BTreeSet::new(), database: true })?;
+    left.extend(batch.failed);
+    if let Some(theme) = theme.filter(|t| batch.done.iter().any(|id| id == t)) {
         ui.busy("Changing the look");
-        match wear(panel, store, ui, &mut point, theme) {
+        match wear(panel, store, ui, &mut batch.point, theme) {
             Ok(()) => ui.step(Dot::Good, "Theme", &format!("everyone sees {theme} now")),
             Err(why) => ui.step(Dot::Care, "Theme", &format!("your panel keeps its look, because {why}")),
         }
     }
-    store.tidy();
-    Ok(done)
+    Ok(batch.done)
 }
 
 /// Shows the theme, and goes back to the look from before when the panel does not like it.
@@ -299,34 +252,6 @@ fn wear(panel: &Panel, store: &Store, ui: &mut Ui, point: &mut Point, theme: &st
     point.theme = None;
     store.write_point(point)?;
     Err(why)
-}
-
-/// Takes out some of what was just put in, the last first, because one can need another.
-fn take_out(panel: &Panel, store: &Store, point: &mut Point, which: &BTreeMap<String, String>, state: &State) -> Result<(), String> {
-    let gone: Vec<Change> = point.changes.iter().rev().filter(|c| which.contains_key(&c.id)).cloned().collect();
-    remove_many(panel, &gone.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), state);
-    let now = panel.state()?;
-    for change in &gone {
-        ops::put_back(panel, store, point, change, &now)?;
-        point.changes.retain(|c| c.id != change.id);
-        store.write_point(point)?;
-    }
-    Ok(())
-}
-
-/// The quick way out for several. What it does not manage, the careful way does afterwards.
-pub fn remove_many(panel: &Panel, ids: &[&str], state: &State) {
-    let mut commands: Vec<Vec<String>> = Vec::new();
-    for id in ids.iter().filter(|id| **id != state.theme) {
-        let Some(e) = state.extensions.get(*id) else { continue };
-        if e.enabled {
-            commands.push(vec!["p:extension:disable".into(), (*id).into()]);
-        }
-        commands.push(vec!["p:extension:remove".into(), (*id).into()]);
-    }
-    for some in commands.chunks(2 * AT_A_TIME) {
-        panel.many(some);
-    }
 }
 
 /// For `blx update`: what is new in the list since this panel took everything. Empty for every other panel.

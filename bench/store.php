@@ -5,6 +5,7 @@
 
 use Byteprint\Admin\Before;
 use Byteprint\Admin\Shelf;
+use Byteprint\Admin\Step;
 use Byteprint\Admin\Work;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -189,11 +190,77 @@ try {
     $is('busy all the time says so and changes nothing', [$get()['why'] ?? null, $version()], ['away', '1.6.0']);
     $offer($pack('1.6.0', '', 'storetest', $bob), ['version' => '1.6.0']);
 
+    // Several as one step: the bad one goes back, the others stay, and one press takes them back.
+    $offers = function (array $files) use ($list): void {
+        Cache::store('file')->forget('byteprint:list-2:'.sha1($list));
+        Cache::store('file')->forget('byteprint:list-2:'.sha1($list).':failed');
+        $answers = $rows = [];
+        foreach ($files as $id => [$version, $file]) {
+            $answers["list.test/$id.pteroext"] = Http::response(file_get_contents($file));
+            $rows[] = ['id' => $id, 'name' => $id, 'version' => $version, 'file' => "https://list.test/$id.pteroext", 'sha256' => hash_file('sha256', $file)];
+        }
+        Http::swap(new Illuminate\Http\Client\Factory);
+        Http::fake(['list.test/list.json' => Http::response(json_encode(['format' => 1, 'extensions' => $rows])), ...$answers, '*' => Http::response('no', 404)]);
+    };
+    $some = function (string $version, array $boots = []) use ($pack): array {
+        $files = [];
+        foreach (['storetest', 'storetest-b', 'storetest-c'] as $n => $id) {
+            // Each with a class of its own, for they run side by side.
+            $file = $pack($version, $boots[$id] ?? '', $id, ['author' => 'Bob', 'provider' => "StoreTest$n\\V".str_replace('.', '', $version), 'autoload' => ["StoreTest$n\\" => 'src/']]);
+            $zip = new ZipArchive;
+            $zip->open($file);
+            $name = 'src/V'.str_replace('.', '', $version).'.php';
+            $zip->addFromString($name, str_replace('namespace StoreTest;', "namespace StoreTest$n;", $zip->getFromName($name)));
+            $zip->close();
+            $files[$id] = [$version, $file];
+        }
+
+        return $files;
+    };
+    $step = function (array $files, int $number) use ($app): array {
+        foreach ([ExtensionRepository::class, Shelf::class, Work::class, Step::class] as $one) {
+            $app->forgetInstance($one);
+        }
+        $answer = $app->make(Step::class)->several(Request::create('/', 'POST', ['step' => $number, 'extensions' => array_map(static fn (string $id, array $one): array => ['id' => $id, 'version' => $one[0]], array_keys($files), $files)]));
+
+        return array_column($answer->getData(true)['ended'], 'why', 'id') + array_column($answer->getData(true)['ended'], 'after', 'id');
+    };
+    $back = function () use ($app): array {
+        foreach ([ExtensionRepository::class, Shelf::class, Work::class, Step::class] as $one) {
+            $app->forgetInstance($one);
+        }
+
+        return $app->make(Step::class)->back(Request::create('/', 'POST'))->getData(true);
+    };
+    $versions = static fn (): array => Extension::query()->where('identifier', 'like', 'storetest%')->orderBy('identifier')->pluck('version')->all();
+    foreach ($some('2.0.0') as $id => [, $file]) {
+        $app->make(ExtensionRepository::class)->flushDiscovery();
+        $app->make(Pterodactyl\Contracts\Extensions\InstallsExtensions::class)->install($file, true, $id === 'storetest');
+    }
+    Artisan::call('p:extension:disable', ['id' => 'storetest-c']);
+    $offers($files = $some('2.1.0', ['storetest-b' => 'throw new \RuntimeException("broken on purpose");']));
+    $is('several at once, the bad one goes back', [$step($files, 1), $versions()], [['storetest-b' => 'returned', 'storetest' => '2.1.0', 'storetest-c' => '2.1.0'], ['2.1.0', '2.0.0', '2.1.0']]);
+    $is('the one that was off stays off', (bool) Extension::query()->where('identifier', 'storetest-c')->value('enabled'), false);
+    $gone = $back();
+    $is('one press takes the step back', [$gone['left'] ?? null, count($gone['ended'] ?? []), $versions()], [0, 2, ['2.0.0', '2.0.0', '2.0.0']]);
+    $is('and only once', $back()['ended'] ?? null, []);
+    $offers($files = $some('2.2.0', ['storetest-b' => 'exit(1);']));
+    $is('one that ends PHP takes nobody along', [$step($files, 2)['storetest-b'] ?? null, $versions()], ['returned', ['2.2.0', '2.0.0', '2.2.0']]);
+    $offers($files = $some('2.3.0'));
+    $files['storetest'][0] = '2.2.9';
+    $is('what is on the list by now is not what the reader saw', [$step($files, 3)['storetest'] ?? null, $versions()], ['other', ['2.2.0', '2.3.0', '2.3.0']]);
+    foreach (['storetest-b', 'storetest-c'] as $id) {
+        $ask('remove', Request::create('/', 'POST'), $id, $app->make(RemovesExtensions::class));
+    }
+    $app->make(ExtensionRepository::class)->flushDiscovery();
+
     $is('it cannot remove itself', $ask('remove', Request::create('/', 'POST'), 'byteprint', $app->make(RemovesExtensions::class))['why'] ?? null, 'own');
-    $is('removed', [$ask('remove', Request::create('/', 'POST'), 'storetest', $app->make(RemovesExtensions::class))['before'] ?? null, $version(), is_dir('/app/extensions/storetest'), Before::file('storetest')], ['1.6.0', null, false, null]);
+    $is('removed', [$ask('remove', Request::create('/', 'POST'), 'storetest', $app->make(RemovesExtensions::class))['before'] ?? null, $version(), is_dir('/app/extensions/storetest'), Before::file('storetest')], ['2.2.0', null, false, null]);
 } finally {
-    rescue(fn () => $app->make(RemovesExtensions::class)->remove('storetest'), null, false);
-    Before::forget('storetest');
+    foreach (['storetest', 'storetest-b', 'storetest-c'] as $id) {
+        rescue(fn () => $app->make(RemovesExtensions::class)->remove($id), null, false);
+        Before::forget($id);
+    }
     foreach (['state', 'did', 'nightly'] as $n => $key) {
         $own->set($key, $was[$n]);
     }

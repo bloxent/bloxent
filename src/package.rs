@@ -185,6 +185,28 @@ pub fn content_hash(files: &Files) -> String {
     hex(&all.finalize())
 }
 
+/// The files in a tar of extension folders, by extension. What a builder's tools left in node_modules does not count.
+pub fn unpacked(tar: impl Read) -> Result<BTreeMap<String, Files>, String> {
+    let mut all: BTreeMap<String, Files> = BTreeMap::new();
+    let mut archive = tar::Archive::new(tar);
+    for entry in archive.entries().map_err(|e| e.to_string())? {
+        let mut entry = entry.map_err(|e| e.to_string())?;
+        if !entry.header().entry_type().is_file() {
+            continue;
+        }
+        let path = entry.path().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
+        let Some((id, inner)) = path.trim_start_matches("./").split_once('/') else { continue };
+        if !valid_id(id) || inner.split('/').any(|part| part == "node_modules") {
+            continue;
+        }
+        let (id, inner) = (id.to_string(), inner.to_string());
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+        all.entry(id).or_default().insert(inner, bytes);
+    }
+    Ok(all)
+}
+
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

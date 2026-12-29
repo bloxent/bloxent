@@ -133,7 +133,7 @@ class Work
     }
 
     /** Two people can choose the same name. What one of them made is not replaced by the other's before somebody says so. */
-    private function sameAuthor(ExtensionManifest $new, bool $agreed): void
+    public function sameAuthor(ExtensionManifest $new, bool $agreed): void
     {
         $other = $this->otherAuthor($new);
         if ($other !== null && ! $agreed) {
@@ -153,7 +153,7 @@ class Work
         return ['installed' => $who($old->author), 'offered' => $who($new->author)];
     }
 
-    private function read(string $path): ExtensionManifest
+    public function read(string $path): ExtensionManifest
     {
         return $this->packages->using($path, fn (string $folder): ExtensionManifest => $this->validator->fromDirectory($folder));
     }
@@ -176,7 +176,7 @@ class Work
     }
 
     /** @return array<string, mixed> */
-    private function install(string $path, ExtensionManifest $new): array
+    public function install(string $path, ExtensionManifest $new): array
     {
         $old = $this->extensions->discovered()->get($new->id);
         $was = Extension::query()->where('identifier', $new->id)->first();
@@ -235,6 +235,29 @@ class Work
         }
 
         return $end->successful() ? null : (mb_substr(trim($end->output() ?: $end->errorOutput()), 0, 600) ?: 'It does not start.');
+    }
+
+    /**
+     * The same for several, asked once.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, string>|null what each of those that do not start says, or nothing at all when PHP itself did not come to its end
+     */
+    public function troubles(array $ids): ?array
+    {
+        $php = (new PhpExecutableFinder)->find(false);
+        if ($ids === [] || $php === false || ! function_exists('proc_open')) {
+            return [];
+        }
+        try {
+            // Always as a list, so that one alone is answered the same way.
+            $end = Process::path(base_path())->timeout(60)->run([$php, 'artisan', 'byteprint:look', ...$ids, '--each']);
+        } catch (Throwable) {
+            return null;
+        }
+        $said = json_decode((string) strrchr("\n".trim($end->output()), "\n"), true);
+
+        return is_array($said) ? $said : null;
     }
 
     /** One change at a time, written down whatever its end. */

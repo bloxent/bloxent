@@ -66,6 +66,27 @@ class Before
         return $file;
     }
 
+    /**
+     * The last step of several changes, for the way back over all of them. With a value it is written down.
+     *
+     * @return array{step: int, time: int, items: array<string, array{before: string, after: string}>}
+     */
+    public static function step(?array $new = null): array
+    {
+        $file = self::folder().'/step.json';
+        if ($new !== null) {
+            if (is_dir(dirname($file)) || @mkdir(dirname($file), 0700, true) || is_dir(dirname($file))) {
+                @file_put_contents("$file.new", (string) json_encode($new)) !== false && @rename("$file.new", $file);
+            }
+
+            return $new;
+        }
+        $last = is_file($file) ? json_decode((string) @file_get_contents($file), true) : null;
+        $items = is_array($last['items'] ?? null) ? array_filter($last['items'], static fn (mixed $one, int|string $id): bool => is_string($id) && is_string($one['before'] ?? null) && is_string($one['after'] ?? null), ARRAY_FILTER_USE_BOTH) : [];
+
+        return ['step' => (int) ($last['step'] ?? 0), 'time' => (int) ($last['time'] ?? 0), 'items' => $items];
+    }
+
     public static function forget(string $id): void
     {
         if (($file = self::file($id)) !== null) {

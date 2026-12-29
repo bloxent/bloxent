@@ -49,7 +49,7 @@ from its own entry under Admin.
     cargo test && cargo clippy --all-targets
     bench/up.sh                                   # a real panel in Docker, for tests only
     BENCH=byteprint-bench2 PORT=58201 bench/up.sh # a second one, to run two parts at once
-    python bench/e2e.py <blx> safety              # also: data, setup, build, themes, admin, conf, conf2, v1, tutorial, recipes, owners
+    python bench/e2e.py <blx> safety              # also: data, setup, build, themes, admin, conf, conf2, v1, tutorial, recipes, owners, many, cuts
     python bench/lists.py <blx>                   # extension lists; needs no panel
     python bench/parts.py <blx> <new folder>      # all 78 parts taken into one theme still build
     sh bench/linux.sh                             # install line, menu and a panel without Docker

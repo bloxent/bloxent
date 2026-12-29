@@ -90,7 +90,7 @@ pub struct Point {
 /// The points that were cut off with something changed, without those that a later command brought to their end.
 fn left(points: &[Point]) -> Vec<Point> {
     let later = |point: &Point, c: &Change| points.iter().any(|p| p.number > point.number && p.result == "done" && p.changes.iter().any(|l| l.id == c.id));
-    // An update takes one after the other. When a later one took the one it stopped at, the ones before it need nothing.
+    // What an update was through with needs nothing more. When a later one took all the rest, neither does that.
     let settled = |p: &Point| p.changes.iter().all(|c| later(p, c))
         || (p.command.starts_with("update") && p.changes.iter().any(|c| !c.done) && p.changes.iter().all(|c| c.done || later(p, c)));
     points.iter().filter(|p| p.result == "unfinished" && p.command != RESTORE && p.open() && !settled(p)).cloned().collect()
@@ -106,7 +106,11 @@ impl Point {
     pub fn stopped_at(&self) -> String {
         let name = |c: &Change| c.id.clone();
         let (done, rest): (Vec<_>, Vec<_>) = self.changes.iter().partition(|c| c.done);
-        let done: Vec<String> = done.into_iter().map(name).collect();
+        let many = done.len();
+        let mut done: Vec<String> = done.into_iter().map(name).collect();
+        if many > 5 {
+            done = vec![format!("{many} others")];
+        }
         match (rest.first(), done.is_empty()) {
             (Some(at), true) if self.command.split_whitespace().last() == Some(&at.id) => String::new(),
             (Some(at), true) => format!(". It stopped at {}", at.id),
@@ -950,6 +954,8 @@ mod tests {
         assert_eq!(point("kit two", vec![change("a", true), change("b", false)]).stopped_at(), ". It stopped at b, after a");
         assert_eq!(point("update", vec![change("a", false)]).stopped_at(), ". It stopped at a");
         assert_eq!(point("install a", vec![change("a", false)]).stopped_at(), "");
+        let many: Vec<Change> = (0..40).map(|n| change(&format!("e{n}"), n < 16)).collect();
+        assert_eq!(point("update", many).stopped_at(), ". It stopped at e16, after 16 others");
     }
 
     #[test]
@@ -966,6 +972,11 @@ mod tests {
         update.changes[0].done = true;
         assert_eq!(left(&[update.clone(), point(2, &["b"], "done")]), [0u32; 0]);
         assert_eq!(left(&[update.clone(), point(2, &["a"], "done")]), [1]);
+        // An update notes everything it is going to do. One that was cut off before c is not settled by b alone.
+        let mut all = point(1, &["a", "b", "c"], "unfinished");
+        all.changes[0].done = true;
+        assert_eq!(left(&[all.clone(), point(2, &["b"], "done")]), [1]);
+        assert_eq!(left(&[all, point(2, &["b", "c"], "done")]), [0u32; 0]);
         // One step that brings everything has more to come after b.
         update.command = "kit everything".into();
         assert_eq!(left(&[update, point(2, &["b"], "done")]), [1]);

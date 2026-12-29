@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.1
+
+- **An update of many extensions is one step.** `blx update` keeps what is there once, puts the new versions in a few at a time and looks at the panel after
+  each few. One `blx undo` brings every version back, with what was on and what was off. Before, each extension had a point of its own and only the last one went back
+- A new version that does not work goes back to the one before and is named with its reason. The others stay updated
+- The page Bloxent comes in the same step, and goes back with it
+- `blx install a b c` and several files in one line do the same: everything is checked first, then it goes in as one step
+- Cut off half way, `blx update` run again takes back what it had begun and starts anew. `blx undo --cut-off` works as before
+- On the page, **Update all** and the updates at night are one step too, and **History** has one press that takes the last step back
+- Fixed: a visitor could get an error page in the moment in which the page Bloxent itself was replaced
+
 ## 0.7.0
 
 - **Byteprint is called Bloxent now, and `byp` is `blx`.** Only the name changes. Your panel, settings, extensions, rights, backups and restore points stay where they are

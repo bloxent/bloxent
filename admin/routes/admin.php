@@ -4,6 +4,7 @@ use Byteprint\Admin\Health;
 use Byteprint\Admin\Home;
 use Byteprint\Admin\Log;
 use Byteprint\Admin\SettingWords;
+use Byteprint\Admin\Step;
 use Byteprint\Admin\Work;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,9 @@ Route::get('/picture/{id}/{name}', [Home::class, 'picture'])->where(['id' => '[a
 
 // What the page changes. The panel asks for the same rights as for its own page Extensions.
 Route::post('/get/{id}', [Work::class, 'get'])->where('id', '[a-z0-9-]{1,64}')->name('get');
+// Several updates as one step, and the way back over all of it.
+Route::post('/several', [Step::class, 'several'])->name('several');
+Route::post('/step/back', [Step::class, 'back'])->name('step-back');
 Route::post('/file', [Work::class, 'bring'])->name('file');
 Route::post('/back/{id}', [Work::class, 'back'])->where('id', '[a-z0-9-]{1,64}')->name('back');
 Route::post('/remove/{id}', [Work::class, 'remove'])->where('id', '[a-z0-9-]{1,64}')->name('remove');

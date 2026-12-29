@@ -63,7 +63,7 @@ function Updates({ updates, refresh }) {
             h('div', { className: 'byp-row-text' }, h('p', {}, h('strong', {}, nameOf(one)), h('bdi', { className: 'byp-soft' }, one.version)),
                 one.notes && h('details', { className: 'byp-details' }, h('summary', {}, t('news', { version: one.version })), h(Lines, { text: one.notes }))),
             h(Act, { one, main: updates.length === 1, refresh }, t('update'))))),
-        updates.length > 1 && h('div', { className: 'byp-presses' }, h('button', { type: 'button', className: 'byp-main', disabled: now !== null, onClick: () => start(updates.map((one) => ({ ...one, kind: 'get', name: nameOf(one) })), refresh) }, t('updateAll'))));
+        updates.length > 1 && h('div', { className: 'byp-presses' }, h('button', { type: 'button', className: 'byp-main', disabled: now !== null, onClick: () => start(updates.map((one) => ({ ...one, kind: 'get', update: true, name: nameOf(one) })), refresh) }, t('updateAll'))));
 }
 
 /** Everything that needs somebody, the worst first. Nothing to say, nothing shown. */

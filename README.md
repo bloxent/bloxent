@@ -87,7 +87,8 @@ reported as installed. `blx` looks. If the panel is worse afterwards, everything
 | Everything, with the arrow keys | `blx` |
 | An extension, from GitHub, a list or a file | `blx install <link, name or file>` |
 | Another look | `blx theme <file or link>` |
-| The last change gone | `blx undo` |
+| Everything updated, in one step | `blx update` |
+| The last change gone, also an update of all | `blx undo` |
 | To know what is wrong and what fixes it | `blx doctor` |
 | A panel back that is down, also when its container does not start | `blx doctor --find` |
 | A panel 1.x on 2.x, with a way back | `blx move` |

@@ -22,13 +22,13 @@ Everything in the menu is also a command:
 
 | Command | What it does |
 |---|---|
-| `blx install <link, name or file>` | Check an extension, install it and turn it on, with everything it needs |
+| `blx install <link, name or file>` | Check an extension, install it and turn it on, with everything it needs. Several in one line are one step |
 | `blx search [words]` / `blx show <name>` | Look through the extension list / everything about one of them |
 | `blx kit` / `blx kit <name>` | See the kits / install one. `blx kit everything` is all of the list |
 | `blx off <name>` / `blx on <name>` | Pause it, or turn it back on |
-| `blx update [name]` | Update one or all. With `--dry-run` it only says what is new |
-| `blx undo [name]` | Go back to before the last change. With a number from `blx history`: to that point |
-| `blx undo --cut-off` | Go back over everything that was cut off half way, by a power cut or a lost connection. The install line, run again, does that by itself and starts anew |
+| `blx update [names]` | Update some or all, in one step. What does not work stays on its old version. With `--dry-run` it only says what is new |
+| `blx undo [name]` | Go back to before the last change, also when that was an update of all. With a number from `blx history`: to that point |
+| `blx undo --cut-off` | Go back over everything that was cut off half way, by a power cut or a lost connection. The install line or `blx update`, run again, does that by itself and starts anew |
 | `blx remove <name>` | Take it out. In a terminal it says what goes for good and asks once |
 | `blx list`, `blx info`, `blx history` | What is there and what happened |
 | `blx ready <version>` | Which extensions work with that panel version |
@@ -62,7 +62,8 @@ The install line adds a section of its own to the admin area: **Admin, Bloxent**
 - **Build**: everything for people who make extensions and themes.
 
 **Updates** stand on the Overview: one by one, or **Update all**. The version before is kept, one for each extension. A new version that does not
-start goes back by itself, and the page says why. **Back to** on the page of an extension brings the version before when you want it. This
+start goes back by itself, and the page says why. What **Update all** or a night brought is one step: **History** takes all of it back with one press.
+**Back to** on the page of an extension brings the version before when you want it. This
 takes back the files, not what the newer version did to its tables: for that there is `blx undo --with-database`, for changes made with `blx`.
 
 What comes from the list must have the checksum the list names, or it is not installed. The panel's own installer does the work, so its checks

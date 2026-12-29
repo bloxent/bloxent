@@ -2,6 +2,7 @@
 
 mod admin;
 mod backup;
+mod batch;
 mod bare;
 mod color;
 mod compose;
@@ -163,7 +164,15 @@ fn several(names: &[String], mut run: impl FnMut(&str) -> Result<serde_json::Val
     if let [one] = names {
         return run(one);
     }
+    named_once(names)?;
     let mut done = Vec::new();
+    for name in names {
+        done.push(run(name).map_err(|why| if done.is_empty() { why } else { format!("{why} The {} before it are done.", done.len()) })?);
+    }
+    Ok(done.into())
+}
+
+fn named_once(names: &[String]) -> Result<(), String> {
     let mut seen: Vec<String> = Vec::new();
     for name in names {
         // Two files of the same extension count too.
@@ -173,10 +182,7 @@ fn several(names: &[String], mut run: impl FnMut(&str) -> Result<serde_json::Val
         }
         seen.push(name);
     }
-    for name in names {
-        done.push(run(name).map_err(|why| if done.is_empty() { why } else { format!("{why} The {} before it are done.", done.len()) })?);
-    }
-    Ok(done.into())
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -467,7 +473,9 @@ fn main() -> ExitCode {
                     "backup" => backup::create(&panel, &store, &mut ui, rest.first().map(String::as_str), &options),
                     "history" => ops::history(&panel, &store, &ui),
                     "admin" => admin::run(&panel, &mut store, &mut ui, &options),
-                    "install" => several(&rest, |what| if what == admin::ID { admin::page(&panel, &mut store, &mut ui, &options) } else { ops::install(&panel, &mut store, &mut ui, what, &options) }),
+                    "install" if rest.len() > 1 => named_once(&rest).and_then(|()| ops::install_many(&panel, &mut store, &mut ui, &rest, &options)),
+                    "install" if here == admin::ID => admin::page(&panel, &mut store, &mut ui, &options),
+                    "install" => ops::install(&panel, &mut store, &mut ui, here, &options),
                     "theme" => ops::theme(&panel, &mut store, &mut ui, here, &options),
                     "kit" => ops::kit(&panel, &mut store, &mut ui, here, &options),
                     // By its name: it comes with this program too, never from the list.
@@ -476,12 +484,7 @@ fn main() -> ExitCode {
                         Ok(if options.dry_run { serde_json::json!({"available": [{"id": admin::ID, "to": done["version"]}], "new": [], "withdrawn": []}) } else { serde_json::json!({"updated": [admin::ID], "withdrawn": []}) })
                     }
                     "update" => {
-                        let done = ops::update(&panel, &mut store, &mut ui, &rest, &options);
-                        // Bloxent's own section comes with this program, not from the list.
-                        if done.is_ok() && (rest.is_empty() || rest.iter().any(|id| id == admin::ID)) && !options.dry_run && admin::older(&panel) && let Err(why) = admin::run(&panel, &mut store, &mut ui, &options) {
-                            ui.step(ui::Dot::Care, "Bloxent", &format!("its own section stayed as it was: {why}"));
-                        }
-                        done
+                        ops::update(&panel, &mut store, &mut ui, &rest, &options)
                     }
                     "settle" => ops::settle(&panel, &mut store, &mut ui, &options),
                     "undo" if cut_off => ops::undo_cut_off(&panel, &mut store, &mut ui, &options),

@@ -786,17 +786,30 @@ $b = @file_get_contents($u, false, $c); $s = 0; foreach ($http_response_header ?
     }
 
     /// Several packages into one folder of the panel's machine, each under its name.
-    pub fn stage_all(&self, packages: &[(&str, &[u8])]) -> Result<String, String> {
+    pub fn stage_all(&self, packages: &[(&str, &[u8])], ending: &str) -> Result<String, String> {
         let broken = |e: std::io::Error| format!("The packages could not be handed over: {e}.");
         let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
         for (id, bytes) in packages {
             let mut header = tar::Header::new_gnu();
             header.set_size(bytes.len() as u64);
             header.set_mode(0o600);
-            tar.append_data(&mut header, format!("{id}.blx"), *bytes).map_err(broken)?;
+            tar.append_data(&mut header, format!("{id}.{ending}"), *bytes).map_err(broken)?;
         }
         let all = tar.into_inner().and_then(flate2::write::GzEncoder::finish).map_err(broken)?;
         self.stage(&all, true)
+    }
+
+    /// Several folders saved with [`Panel::save_many`], unpacked into one folder.
+    pub fn stage_saved(&self, saved: &[(&str, &[u8])]) -> Result<String, String> {
+        let folder = self.stage_all(saved, "tar.gz")?;
+        let done = self.sh(r#"cd "$1" && for f in *.tar.gz; do tar -xpzf "$f" && rm -f -- "$f" || exit 1; done"#, &[&folder], &[], true);
+        match done {
+            Ok(done) if done.ok => Ok(folder),
+            done => {
+                self.unstage(&folder);
+                Err(format!("The saved files could not be handed to the panel: {}", done.map_or_else(|why| why, |o| o.reason())))
+            }
+        }
     }
 
     /// The panel goes on with what it was told when the blx that said it is gone. Whoever holds the lock waits for that, or both change the panel at once.
@@ -986,15 +999,20 @@ if ($only) { echo "only\t$p\t$id\n"; } elseif ($argv[1] === 'delete' && gone($p)
         Ok(parse_leftovers(&text))
     }
 
-    /// Gives the files of one extension back to the panel before it replaces or deletes them. It moves the old folder aside
-    /// and could not delete what belongs to somebody else. Returns how many there were.
-    pub fn own(&self, id: &str) -> usize {
-        const GIVE: &str = r#"top=$(pwd -P); for d in "extensions/$2" "public/assets/extensions/$2"; do
-[ -d "$d" ] && [ ! -L "$d" ] && (cd -P "$d" && [ "$(pwd -P)" = "$top/$d" ] && list=$(find . ! -user "$1") && [ -n "$list" ] && chown -Rh "$1:$3" . >/dev/null 2>&1 && echo "$list"); done | wc -l"#;
-        let Some((uid, gid)) = self.owner else { return 0 };
+    /// Gives the files of extensions back to the panel before it replaces or deletes them. It moves the old folder aside
+    /// and could not delete what belongs to somebody else. Returns those that had such files, and how many.
+    pub fn own_all(&self, ids: &[&str]) -> Vec<(String, usize)> {
+        const GIVE: &str = r#"top=$(pwd -P); u=$1 g=$2; shift 2; for id; do n=$(for d in "extensions/$id" "public/assets/extensions/$id"; do
+[ -d "$d" ] && [ ! -L "$d" ] && (cd -P "$d" && [ "$(pwd -P)" = "$top/$d" ] && list=$(find . ! -user "$u") && [ -n "$list" ] && chown -Rh "$u:$g" . >/dev/null 2>&1 && echo "$list"); done | wc -l); echo "$n $id"; done"#;
+        let Some((uid, gid)) = self.owner.filter(|_| !ids.is_empty()) else { return Vec::new() };
         let root = if matches!(self.place, Place::Docker(_)) { Some((0, 0)) } else { None };
-        let given = self.run(GIVE, &[&uid.to_string(), id, &gid.to_string()], &[], true, root);
-        given.ok().and_then(|o| o.text().trim().parse().ok()).unwrap_or(0)
+        let (uid, gid) = (uid.to_string(), gid.to_string());
+        let given = self.run(GIVE, &[&[uid.as_str(), gid.as_str()], ids].concat(), &[], true, root).map(|o| o.text()).unwrap_or_default();
+        given.lines().filter_map(|l| l.trim().split_once(' ')).filter_map(|(n, id)| Some((id.to_string(), n.parse().ok()?))).filter(|(_, n)| *n > 0).collect()
+    }
+
+    pub fn own(&self, id: &str) {
+        self.own_all(&[id]);
     }
 
     pub fn fix_files(&self) -> Result<(), String> {
@@ -1018,6 +1036,23 @@ if ($only) { echo "only\t$p\t$id\n"; } elseif ($argv[1] === 'delete' && gone($p)
     pub fn save(&self, id: &str) -> Result<Vec<u8>, String> {
         let saved = self.sh("tar -czf - -C extensions -- \"$1\"", &[id], &[], true)?;
         if saved.ok { Ok(saved.out) } else { Err(format!("{id} could not be copied: {}", saved.reason())) }
+    }
+
+    /// The folders of several extensions and what was uploaded in their settings, each as a file of its own, as [`Panel::save`] and
+    /// [`Panel::save_uploads`] make them.
+    pub fn save_many(&self, ids: &[&str]) -> Result<Vec<Saved>, String> {
+        const SAVE: &str = r#"umask 077; t=$(mktemp "$1XXXXXX") || exit 1; shift; trap 'rm -f "$t"' EXIT
+one() { tar -czf "$t" -C "$1" -- "$2" || { echo "$2 could not be copied" >&2; exit 1; }; echo "blx $3 $(($(wc -c <"$t"))) $2"; cat "$t"; }
+for id; do one extensions "$id" tar.gz; [ ! -d "storage/app/private/extension-files/$id" ] || one storage/app/private/extension-files "$id" uploads.tar.gz; done; echo "blx end 0 -""#;
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let handed = self.handed();
+        let got = self.sh(SAVE, &[&[handed.as_str()], ids].concat(), &[], true)?;
+        if !got.ok {
+            return Err(format!("The extensions could not be copied: {}. If it says permission denied: blx doctor --fix", package::plain(got.err.trim().lines().next().unwrap_or("no reason given"))));
+        }
+        parse_saved(&got.out).ok_or_else(|| "The extensions could not be copied: the copy ended early.".into())
     }
 
     /// Everything that lies in the panel under one name, readable or not: its folder, its page files and its uploads. Empty when there is nothing.
@@ -1269,24 +1304,31 @@ echo "\n", json_encode($seen, JSON_INVALID_UTF8_SUBSTITUTE | JSON_FORCE_OBJECT);
         if !got.ok {
             return Err(format!("The extension files could not be read: {}", got.reason()));
         }
-        let mut all: BTreeMap<String, Files> = BTreeMap::new();
-        let mut archive = tar::Archive::new(got.out.as_slice());
-        for entry in archive.entries().map_err(|e| e.to_string())? {
-            let mut entry = entry.map_err(|e| e.to_string())?;
-            if !entry.header().entry_type().is_file() {
-                continue;
-            }
-            let path = entry.path().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
-            let Some((id, inner)) = path.trim_start_matches("./").split_once('/') else { continue };
-            if !package::valid_id(id) {
-                continue;
-            }
-            let (id, inner) = (id.to_string(), inner.to_string());
-            let mut bytes = Vec::new();
-            entry.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-            all.entry(id).or_default().insert(inner, bytes);
+        package::unpacked(got.out.as_slice())
+    }
+}
+
+/// One file of a restore point, as it comes from the panel.
+#[derive(Debug, PartialEq)]
+pub struct Saved {
+    pub id: String,
+    pub kind: String,
+    pub bytes: Vec<u8>,
+}
+
+/// Each begins with a line that says what it is and how long. Without the last line some of it is missing.
+fn parse_saved(mut all: &[u8]) -> Option<Vec<Saved>> {
+    let mut saved = Vec::new();
+    loop {
+        let end = all.iter().position(|b| *b == b'\n')?;
+        let mut words = std::str::from_utf8(&all[..end]).ok()?.strip_prefix("blx ")?.splitn(3, ' ');
+        let (kind, long, id) = (words.next()?, words.next()?.parse::<usize>().ok()?, words.next()?);
+        all = &all[end + 1..];
+        if kind == "end" {
+            return Some(saved);
         }
-        Ok(all)
+        saved.push(Saved { id: id.into(), kind: kind.into(), bytes: all.get(..long)?.to_vec() });
+        all = &all[long..];
     }
 }
 
@@ -1544,6 +1586,14 @@ mod tests {
     fn reads_what_was_left_behind() {
         let seen = parse_leftovers("old\textensions/.previous-abcdefghijkl\t\nonly\textensions/.previous-bbcdefghijkl\tgood\ngone\textensions/.staging-cbcdefghijkl\tgood\nnoise\n");
         assert_eq!(seen.iter().map(|l| (l.only.as_deref(), l.gone)).collect::<Vec<_>>(), [(None, false), (Some("good"), false), (None, true)]);
+    }
+
+    #[test]
+    fn several_copies_come_in_one_piece_and_a_short_one_is_no_copy() {
+        let all = b"blx tar.gz 3 a\n1\n3blx uploads.tar.gz 0 a\nblx tar.gz 2 b-c\nxyblx end 0 -\n";
+        let saved = parse_saved(all).unwrap();
+        assert_eq!(saved.iter().map(|s| (s.id.as_str(), s.kind.as_str(), s.bytes.as_slice())).collect::<Vec<_>>(), [("a", "tar.gz", &b"1\n3"[..]), ("a", "uploads.tar.gz", b""), ("b-c", "tar.gz", b"xy")]);
+        assert!((0..all.len()).all(|n| parse_saved(&all[..n]).is_none()));
     }
 
     #[test]

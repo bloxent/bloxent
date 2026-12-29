@@ -13,7 +13,10 @@ class ByteprintProvider extends ExtensionProvider
         Guard::watch($this->app);
         Bridge::build();
         Quick::keep($this->app);
-        $this->app->scoped(AssetComposer::class, PageData::class);
+        // Loaded now, with everything else, and not in the middle of a page: when this very extension is replaced, its folder is away for a moment.
+        if (class_exists(QuickFiles::class) && class_exists(PageData::class)) {
+            $this->app->scoped(AssetComposer::class, PageData::class);
+        }
     }
 
     public function boot(): void

@@ -1,5 +1,6 @@
 //! The commands. Each one looks first, saves a way back, changes, then looks again.
 
+use crate::batch::{Task, install_all};
 use crate::conf;
 use crate::color;
 use crate::directory::{Directory, newer};
@@ -68,24 +69,33 @@ impl Look {
     /// What got worse since `self`, in plain words. `own` are the extensions the change was about. People go on working while
     /// blx does: what a request of theirs ran into in another extension is only told, not counted.
     pub fn compare(&self, panel: &Panel, ui: &mut Ui, own: &[&str]) -> Result<(State, Option<String>), String> {
-        let mut after = Look::new(panel)?;
+        let seen = self.seen(panel, ui, own)?;
+        let worse = seen.worse();
+        Ok((seen.state, worse))
+    }
+
+    /// The same with everything that got worse, one by one.
+    pub fn seen(&self, panel: &Panel, ui: &mut Ui, own: &[&str]) -> Result<Seen, String> {
+        let Look { state, mut web } = Look::new(panel)?;
         // It opened before. No answer now can be a moment of bad luck, twice it is not.
-        if self.web == Web::Fine && matches!(after.web, Web::Unknown(_)) {
-            after.web = panel.web();
-            if let Web::Unknown(_) = after.web {
-                after.web = Web::Broken("the page does not answer any more".into());
+        if self.web == Web::Fine && matches!(web, Web::Unknown(_)) {
+            web = panel.web();
+            if let Web::Unknown(_) = web {
+                web = Web::Broken("the page does not answer any more".into());
             }
         }
-        if after.state.crashed {
-            return Ok((after.state, Some("the panel stopped working".into())));
+        let mut seen = Seen { state, web, down: None, bad: Vec::new() };
+        if seen.state.crashed {
+            seen.down = Some("the panel stopped working".into());
+            return Ok(seen);
         }
-        if let (Web::Fine, Web::Broken(why)) = (&self.web, &after.web) {
-            return Ok((after.state, Some(format!("the panel stopped working, {why}"))));
+        if let (Web::Fine, Web::Broken(why)) = (&self.web, &seen.web) {
+            seen.down = Some(format!("the panel stopped working, {why}"));
+            return Ok(seen);
         }
-        let new: Vec<_> = after.state.extensions.iter()
+        let new: Vec<_> = seen.state.extensions.iter()
             .filter(|(id, e)| !e.error.is_empty() && self.state.extensions.get(*id).is_none_or(|b| b.error != e.error))
             .collect();
-        let mut worse = None;
         if !new.is_empty() {
             let phases = panel.phases();
             let mut faults = None;
@@ -93,20 +103,35 @@ impl Look {
                 let broken = !matches!(phases.get(id).map(String::as_str), Some(phase) if !LOADING.contains(&phase));
                 let had = self.state.extensions.get(id).is_some_and(|b| !b.error.is_empty());
                 match blame(broken, own.contains(&id.as_str()), had) {
-                    Blame::Change if worse.is_none() => {
+                    Blame::Change => {
                         let at = if broken { faults.get_or_insert_with(|| panel.faults()).get(id) } else { None };
-                        worse = Some(match at {
+                        seen.bad.push((id.clone(), match at {
                             Some((file, line)) => format!("{id} does not start. {file}, line {line}: \"{}\"", e.error.trim_end_matches('.')),
                             None => format!("{id} {}, \"{}\"", if broken { "does not start" } else { "reports an error" }, e.error),
-                        });
+                        }));
                     }
-                    Blame::Change => {}
                     Blame::Others => ui.step(Dot::Care, "By the way", &format!("{id} reported an error meanwhile, not because of this change: \"{}\"", e.error)),
                     Blame::Nobody => {}
                 }
             }
         }
-        Ok((after.state, worse))
+        Ok(seen)
+    }
+}
+
+/// A second look at the panel, next to the first.
+pub struct Seen {
+    pub state: State,
+    pub web: Web,
+    /// Why the panel as a whole does not work any more.
+    pub down: Option<String>,
+    /// The extensions that got worse, each with its reason.
+    pub bad: Vec<(String, String)>,
+}
+
+impl Seen {
+    pub fn worse(&self) -> Option<String> {
+        self.down.clone().or_else(|| self.bad.first().map(|(_, why)| why.clone()))
     }
 }
 
@@ -394,7 +419,7 @@ pub fn card(ui: &Ui, package: &Package, print: &str) {
 }
 
 /// Saves the way back for one extension into the point.
-fn remember(panel: &Panel, store: &Store, point: &mut Point, state: &State, id: &str, after: Option<String>, files: bool) -> Result<(), String> {
+pub fn remember(panel: &Panel, store: &Store, point: &mut Point, state: &State, id: &str, after: Option<String>, files: bool) -> Result<(), String> {
     let origin = store.memory.projects.get(id).cloned();
     let mut before = state.extensions.get(id).map(|e| Before { version: e.manifest.version.clone(), enabled: e.enabled, raw: false, origin: origin.clone() });
     // Not installed can also mean that the panel cannot read it. Whatever lies there under its name belongs to the owner.
@@ -420,7 +445,7 @@ fn remember(panel: &Panel, store: &Store, point: &mut Point, state: &State, id: 
 }
 
 /// Takes back what is noted about an extension: its print, and the place it came from.
-fn forget(store: &mut Store, change: &Change) {
+pub fn forget(store: &mut Store, change: &Change) {
     store.memory.prints.remove(&change.id);
     match change.before.as_ref().and_then(|b| b.origin.clone()) {
         Some(origin) => store.memory.projects.insert(change.id.clone(), origin),
@@ -504,8 +529,51 @@ pub fn put_back(panel: &Panel, store: &Store, point: &Point, change: &Change, no
     }
 }
 
+/// Several of them while one stops PHP for all. As long as that one is on, no other can be switched on again, and nobody can say which it is.
+/// So all of them go off first. Then each comes back with the panel running, what is needed before what needs it.
+pub fn put_back_crashed(panel: &Panel, store: &Store, point: &Point, changes: &[&Change], now: &State) -> Result<(), String> {
+    let mut off: Vec<String> = Vec::new();
+    for change in changes {
+        let on = now.extensions.get(&change.id).is_some_and(|e| e.enabled);
+        for id in resting(now, &change.id).into_iter().chain(on.then(|| change.id.clone())) {
+            if !off.contains(&id) {
+                off.push(id);
+            }
+        }
+    }
+    if off.contains(&now.theme) {
+        panel.wear("classic", true)?;
+    }
+    for id in &off {
+        panel.expect(&["p:extension:disable", id], true)?;
+    }
+    let mut left: Vec<&Change> = changes.to_vec();
+    left.sort_by_key(|c| point.changes.iter().position(|p| p.id == c.id));
+    while !left.is_empty() {
+        let mut again = Vec::new();
+        let mut why = String::new();
+        let before = left.len();
+        for change in left {
+            if let Err(e) = put_back(panel, store, point, change, &panel.state()?) {
+                why = format!("{} could not be put back: {e}", change.id);
+                again.push(change);
+            }
+        }
+        // One can wait for another. When nobody gets any further, that is the end of it.
+        if again.len() == before {
+            return Err(why);
+        }
+        left = again;
+    }
+    // Those that are no part of the change and only had to rest.
+    for id in off.iter().rev().filter(|id| !changes.iter().any(|c| c.id == **id)) {
+        panel.expect(&["p:extension:enable", id], false).map_err(|why| format!("{id} had to rest and stayed off: {why}"))?;
+    }
+    Ok(())
+}
+
 /// Goes back to the theme that was on, if the way back took it off.
-fn settle_theme(panel: &Panel, want: &str) -> Result<(), String> {
+pub fn settle_theme(panel: &Panel, want: &str) -> Result<(), String> {
     let now = panel.state()?;
     if now.theme == want || (want != "classic" && !now.extensions.get(want).is_some_and(|e| e.enabled)) {
         return Ok(());
@@ -513,30 +581,33 @@ fn settle_theme(panel: &Panel, want: &str) -> Result<(), String> {
     panel.wear(want, false)
 }
 
-fn give_back(panel: &Panel, ui: &mut Ui, id: &str) {
-    let given = panel.own(id);
-    if given > 0 {
+pub fn give_back(panel: &Panel, ui: &mut Ui, ids: &[&str]) {
+    for (id, given) in panel.own_all(ids) {
         ui.step(Dot::Care, "Access", &format!("{} of {id} belonged to another user of this machine. The panel owns them again", count(given, "file")));
     }
 }
 
-enum Outcome {
-    Running,
+/// Whether an extension is there, on or off and in the version it had before a change.
+pub fn same(now: &State, change: &Change) -> bool {
+    match (now.extensions.get(&change.id), &change.before) {
+        (None, None) => !now.invalid.contains_key(&change.id),
+        (Some(now), Some(before)) if !before.raw => now.manifest.version == before.version && now.enabled == before.enabled,
+        _ => false,
+    }
+}
+
+pub enum Outcome {
+    /// And what the panel looks like with it.
+    Running(State, Web),
     Reverted(String),
 }
 
-/// Installs one package that passed the checks, and goes back if the panel gets worse.
+/// Installs one package that passed the checks and whose way back is in the point, and goes back if the panel gets worse.
 #[allow(clippy::too_many_arguments)]
-fn apply(panel: &Panel, store: &mut Store, ui: &mut Ui, point: &mut Point, look: &Look, package: &Package, from: &Origins, stay_off: bool) -> Result<Outcome, String> {
+pub fn apply(panel: &Panel, store: &mut Store, ui: &mut Ui, point: &mut Point, look: &Look, package: &Package, change: &Change, from: &Origins, enable: bool) -> Result<Outcome, String> {
     let id = package.manifest.id.clone();
-    remember(panel, store, point, &look.state, &id, Some(package.manifest.version.clone()), true)?;
-    let change = point.changes.last().cloned().ok_or("nothing to change")?;
-    let enable = change.before.as_ref().map_or(!stay_off, |b| b.enabled);
     if change.before.is_some() {
-        give_back(panel, ui, &id);
-    }
-    if change.before.as_ref().is_some_and(|b| b.raw) {
-        ui.step(Dot::Care, "Copy", &format!("something called {id} lies in the panel that it cannot read. All of it is kept in point {}", point.number));
+        give_back(panel, ui, &[&id]);
     }
     ui.busy(&format!("Installing {}", package.manifest.name));
     // Noted before: if this is cut off, an update must not take somebody else's extension of the same name.
@@ -546,20 +617,15 @@ fn apply(panel: &Panel, store: &mut Store, ui: &mut Ui, point: &mut Point, look:
     if let Err(why) = panel.install(&package.archive, enable, false) {
         // The panel puts its own files back here; make sure nothing else is left.
         let (state, worse) = look.compare(panel, ui, &[&id])?;
-        let same = match (state.extensions.get(&id), &change.before) {
-            (None, None) => !state.invalid.contains_key(&id),
-            (Some(now), Some(before)) if !before.raw => now.manifest.version == before.version && now.enabled == before.enabled,
-            _ => false,
-        };
-        if worse.is_some() || !same {
-            put_back(panel, store, point, &change, &state)?;
+        if worse.is_some() || !same(&state, change) {
+            put_back(panel, store, point, change, &state)?;
             settle_theme(panel, &look.state.theme)?;
         }
         store.came_from(&id, change.before.as_ref().and_then(|b| b.origin.as_ref()))?;
         return Ok(Outcome::Reverted(why));
     }
     ui.busy("Making sure the panel runs");
-    let (state, worse) = match look.compare(panel, ui, &[&id]) {
+    let seen = match look.seen(panel, ui, &[&id]) {
         Ok(seen) => seen,
         // The first extension on a panel whose list blx cannot read. Without the list the panel's own two commands have to do.
         Err(why) if change.before.is_none() && look.state.extensions.is_empty() => {
@@ -570,9 +636,9 @@ fn apply(panel: &Panel, store: &mut Store, ui: &mut Ui, point: &mut Point, look:
         }
         Err(why) => return Err(why),
     };
-    if let Some(why) = worse {
+    if let Some(why) = seen.worse() {
         ui.busy("Going back");
-        put_back(panel, store, point, &change, &state)?;
+        put_back(panel, store, point, change, &seen.state)?;
         store.came_from(&id, change.before.as_ref().and_then(|b| b.origin.as_ref()))?;
         settle_theme(panel, &look.state.theme)?;
         let (_, still) = look.compare(panel, ui, &[&id])?;
@@ -581,9 +647,7 @@ fn apply(panel: &Panel, store: &mut Store, ui: &mut Ui, point: &mut Point, look:
             Some(still) => Err(format!("{why}. Going back did not fix it: {still}. See blx doctor.")),
         };
     }
-    store.memory.prints.insert(id, content_hash(&package.files));
-    store.save_memory()?;
-    Ok(Outcome::Running)
+    Ok(Outcome::Running(seen.state, seen.web))
 }
 
 pub fn save_database(panel: &Panel, store: &Store, point: &mut Point) -> Result<(), String> {
@@ -636,92 +700,11 @@ pub fn listed(list: &Directory, entry: &crate::directory::Entry, id: &str) -> Re
     if package.manifest.id == id { Ok(package) } else { Err(format!("The file for {id} holds another extension. Nothing was installed.")) }
 }
 
-struct Batch {
-    done: Vec<String>,
-    failed: Vec<(String, String)>,
-    database: bool,
-}
-
 /// The place each extension comes from, for those where it is new or known: a project on GitHub, or no such place.
-type Origins = BTreeMap<String, Option<Origin>>;
-
-/// What goes behind one restore point.
-struct Task<'a> {
-    command: &'a str,
-    packages: &'a [Package],
-    from: Origins,
-    /// One failure takes all of them back.
-    whole: bool,
-    /// New ones that stay switched off until somebody switches them on.
-    off: BTreeSet<String>,
-}
-
-/// One restore point, and each extension looked at by itself. What does not work is left out.
-pub fn one_by_one(panel: &Panel, store: &mut Store, ui: &mut Ui, look: Look, command: &str, packages: &[Package]) -> Result<(Vec<String>, crate::whole::Left), String> {
-    let batch = install_all(panel, store, ui, look, &Task { command, packages, from: Origins::new(), whole: false, off: BTreeSet::new() })?;
-    Ok((batch.done, batch.failed))
-}
-
-fn install_all(panel: &Panel, store: &mut Store, ui: &mut Ui, mut look: Look, task: &Task) -> Result<Batch, String> {
-    let Task { command, packages, from, whole, off } = task;
-    let mut point = store.begin(command)?;
-    crate::admin::begun(panel, store, command, &packages.iter().map(|p| p.manifest.id.as_str()).collect::<Vec<_>>());
-    if packages.iter().any(Package::has_migrations) {
-        ui.busy("Copying the database");
-        save_database(panel, store, &mut point).map_err(|why| store.failed(&mut point, why))?;
-    }
-    ui.step(Dot::Good, "Restore", if point.database { "point saved, with the database" } else { "point saved" });
-    let mut batch = Batch { done: Vec::new(), failed: Vec::new(), database: point.database };
-    for package in *packages {
-        let m = &package.manifest;
-        let outcome = apply(panel, store, ui, &mut point, &look, package, from, off.contains(&m.id)).map_err(|why| {
-            if point.changes.is_empty() {
-                format!("{} Nothing was changed.", store.failed(&mut point, why))
-            } else if point.result == "failed" {
-                why
-            } else {
-                format!("{why} What was begun goes back with: blx undo")
-            }
-        })?;
-        match outcome {
-            Outcome::Running => {
-                look = Look::new(panel)?;
-                let on = look.state.extensions.get(&m.id).is_some_and(|e| e.enabled);
-                ui.step(Dot::Good, "Install", &format!("{} {} {}", m.name, m.version, if on { "is running" } else { "is installed, still off" }));
-                batch.done.push(m.id.clone());
-                // Written at once: if the power goes, it is known where it stopped.
-                if let Some(change) = point.changes.last_mut() {
-                    change.done = true;
-                }
-                store.write_point(&point)?;
-            }
-            Outcome::Reverted(why) => {
-                let why = format!("{why}{}", what_helps(&why, &m.id));
-                ui.step(Dot::Bad, "Install", &format!("{}: {why}", m.name));
-                batch.failed.push((m.id.clone(), why));
-                if *whole {
-                    ui.busy("Going back");
-                    for change in point.changes.iter().rev().skip(1) {
-                        put_back(panel, store, &point, change, &panel.state()?)?;
-                        forget(store, change);
-                    }
-                    store.save_memory()?;
-                    batch.done.clear();
-                    point.result = "failed".into();
-                    break;
-                }
-                point.changes.pop();
-            }
-        }
-    }
-    point.result = if batch.done.is_empty() { "failed" } else { "done" }.into();
-    store.write_point(&point)?;
-    store.tidy();
-    Ok(batch)
-}
+pub type Origins = BTreeMap<String, Option<Origin>>;
 
 /// The panel says what an extension requires, in its own words. This adds what to do about it.
-fn what_helps(why: &str, id: &str) -> String {
+pub fn what_helps(why: &str, id: &str) -> String {
     let Some((_, wants)) = why.split_once("\" requires ") else { return String::new() };
     if wants.starts_with("panel ") || wants.starts_with("sdk ") {
         format!(" It was made for another version of the panel. Take a version that fits this one, see blx show {id}, or change the panel first: blx ready <version> says what works there.")
@@ -774,6 +757,70 @@ pub fn install(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, option
     }
     let (package, origin) = wanted(store, ui, what, "extension", options)?;
     install_package(panel, store, ui, package, origin.as_ref().map_or(Source::Plain, Source::GitHub), options)
+}
+
+/// Several at once: everything is looked at before the first change, and one restore point holds all of them. One that does not work goes back
+/// to what it was, the others stay.
+pub fn install_many(panel: &Panel, store: &mut Store, ui: &mut Ui, whats: &[String], options: &Options) -> Done {
+    let command = format!("install {}", whats.iter().map(|what| if is_path(what) { Package::open(Path::new(what)).map_or_else(|_| package::plain(what), |p| p.manifest.id) } else { package::plain(what) }).collect::<Vec<_>>().join(" "));
+    same_again(panel, store, ui, &command, options)?;
+    let look = look_at(panel, ui)?;
+    look.healthy()?;
+    let mut packages: Vec<Package> = Vec::new();
+    let mut from = Origins::new();
+    let mut asked = Vec::new();
+    for what in whats {
+        if what.ends_with(".blueprint") {
+            return Err(format!("{} is an extension for v1. Nothing was changed. Bring it to v2 first: blx convert {}", package::plain(what), package::plain(what)));
+        }
+        let nothing = |why: String| format!("{} Nothing was changed.", ended(why.trim_end_matches(" Nothing was changed.")));
+        let (package, source) = if what == crate::admin::ID {
+            let (ours, there) = (crate::admin::package()?, look.state.extensions.get(what));
+            if let Some(there) = there.filter(|e| e.enabled && e.error.is_empty() && !newer(&ours.manifest.version, &e.manifest.version)) {
+                ui.line(&format!("Bloxent is in your panel already, as {}.", there.manifest.version));
+                asked.push(json!({"id": what, "version": there.manifest.version, "changed": false}));
+                continue;
+            }
+            (ours, None)
+        } else {
+            let (package, origin) = wanted(store, ui, what, "extension", options).map_err(nothing)?;
+            (package, Some(origin))
+        };
+        let m = package.manifest.clone();
+        if packages.iter().any(|p| p.manifest.id == m.id) {
+            return Err(format!("{} is named twice. Nothing was changed.", m.id));
+        }
+        ui.line(&format!("{} {}", ui.bold(&m.name), m.version));
+        inspect(ui, &package, options.allow_design).map_err(nothing)?;
+        let source = source.as_ref().map_or(Source::Own, |origin| origin.as_ref().map_or(Source::Plain, Source::GitHub));
+        agree_to_source(ui, store, &look.state, Some(&m), &m.id, source, options).map_err(nothing)?;
+        agree_to_older(ui, &look.state, &m, options)?;
+        from.extend(source.notes(&m.id));
+        asked.push(json!({"id": m.id, "version": m.version, "previous": look.state.extensions.get(&m.id).map(|e| &e.manifest.version), "installed": [m.id], "changed": !options.dry_run}));
+        packages.push(package);
+    }
+    let list = list_for_warnings(ui, options);
+    let known: BTreeSet<String> = packages.iter().map(|p| p.manifest.id.clone()).collect();
+    let packages = complete(&look.state, list.as_ref(), packages, false).map_err(|why| if why.contains("Nothing was") { why } else { format!("{} Nothing was changed.", ended(&why)) })?;
+    for extra in packages.iter().filter(|p| !known.contains(&p.manifest.id)) {
+        ui.step(Dot::Good, "Needs", &format!("{} {}, which comes along", extra.manifest.name, extra.manifest.version));
+        inspect(ui, extra, options.allow_design)?;
+    }
+    if options.dry_run || packages.is_empty() {
+        ui.line(&if packages.is_empty() { "Nothing was changed.".to_string() } else { format!("Would install {}. Nothing was changed.", packages.iter().map(|p| p.manifest.id.as_str()).collect::<Vec<_>>().join(", ")) });
+        return Ok(asked.into());
+    }
+    let batch = install_all(panel, store, ui, look, &Task { command: &command, packages: &packages, from, whole: false, off: BTreeSet::new(), database: false })?;
+    ui.line("");
+    if !batch.done.is_empty() {
+        ui.line(&format!("Changed your mind? {}{}", ui.cmd("blx undo"), if batch.done.len() > 1 { format!(" takes all {} back", batch.done.len()) } else { String::new() }));
+        ui.line(&ui.soft("Extensions can read everything your panel can. Keep only the ones you trust."));
+    }
+    if !batch.failed.is_empty() {
+        let names: Vec<&str> = batch.failed.iter().map(|(id, _)| id.as_str()).collect();
+        return Err(format!("{} installed, {} not: {}. {} as before. Your panel is running.", batch.done.len(), names.len(), names.join(", "), if names.len() == 1 { "It is" } else { "They are" }));
+    }
+    Ok(asked.into())
 }
 
 /// Where a package comes from, as far as it matters for who is trusted.
@@ -887,9 +934,9 @@ pub fn install_package(panel: &Panel, store: &mut Store, ui: &mut Ui, package: P
         });
         return Ok(json!({"id": m.id, "version": m.version, "changed": false}));
     }
-    let batch = install_all(panel, store, ui, look, &Task { command: &format!("install {}", m.id), packages: &packages, from: source.notes(&m.id), whole: true, off: BTreeSet::new() })?;
+    let batch = install_all(panel, store, ui, look, &Task { command: &format!("install {}", m.id), packages: &packages, from: source.notes(&m.id), whole: true, off: BTreeSet::new(), database: false })?;
     if !batch.failed.is_empty() {
-        let extra = if batch.database { format!(" It may have left tables behind; blx undo {} --with-database clears them.", m.id) } else { String::new() };
+        let extra = if batch.point.database { format!(" It may have left tables behind; blx undo {} --with-database clears them.", m.id) } else { String::new() };
         return Err(format!("{} was not installed. Your panel is as it was before.{extra}", m.name));
     }
     ui.line("");
@@ -974,6 +1021,7 @@ fn not_asked(silent: &[(String, String)]) -> Vec<String> {
 }
 
 pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], options: &Options) -> Done {
+    same_again(panel, store, ui, UPDATE, options)?;
     let look = look_at(panel, ui)?;
     look.healthy()?;
     ui.busy("Asking for new versions");
@@ -1029,7 +1077,9 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
     for e in &fresh {
         ui.step(Dot::Care, "New", &format!("{} {}, comes along switched off: {}", e.title(), e.version, e.description.as_deref().unwrap_or(&e.id)));
     }
-    if wanted.is_empty() && fresh.is_empty() {
+    // Bloxent's own page comes with this program, not from the list. It is a part of the same step.
+    let page = look.state.extensions.get(crate::admin::ID).map(|e| e.manifest.version.clone()).filter(|_| (only.is_empty() || only.iter().any(|id| id == crate::admin::ID)) && crate::admin::is_older(&look.state));
+    if wanted.is_empty() && fresh.is_empty() && page.is_none() {
         finish(ui);
         return Ok(json!({"updated": [], "withdrawn": gone_data, "not_asked": silent.iter().map(|(id, _)| id).collect::<Vec<_>>()}));
     }
@@ -1044,17 +1094,23 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
             }
         }
     }
+    if let Some(old) = &page {
+        ui.step(Dot::Care, "New", &format!("the page Bloxent {old} to {}", env!("CARGO_PKG_VERSION")));
+    }
     if options.dry_run {
         ui.line("Nothing was changed.");
-        return Ok(json!({"available": wanted.iter().map(|(id, old, new)| json!({
+        let mut available: Vec<Value> = wanted.iter().map(|(id, old, new)| json!({
             "id": id, "from": old, "to": new.version, "news": list.news(id, old, &new.version).iter().map(|e| json!({"version": e.version, "notes": e.notes})).collect::<Vec<_>>(),
-        })).collect::<Vec<_>>(), "new": fresh.iter().map(|e| &e.id).collect::<Vec<_>>(), "withdrawn": gone_data}));
+        })).collect();
+        available.extend(page.map(|old| json!({"id": crate::admin::ID, "from": old, "to": env!("CARGO_PKG_VERSION"), "news": []})));
+        return Ok(json!({"available": available, "new": fresh.iter().map(|e| &e.id).collect::<Vec<_>>(), "withdrawn": gone_data}));
     }
     // Download and check everything before the first change.
     let mut packages: Vec<Package> = Vec::new();
     let mut failed: Vec<(String, String)> = Vec::new();
     // Also a new name of the same project, or its number when it was not known yet.
     let mut trusted = Origins::new();
+    let mut from_here = Vec::new();
     for (id, _, entry) in &wanted {
         if let Some(now) = now_at.get(id) {
             if let Err(why) = agree_to_source(ui, store, &look.state, None, id, Source::GitHub(now), options) {
@@ -1064,14 +1120,24 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
             }
             trusted.insert(id.clone(), Some(now.clone()));
         }
-        ui.busy(&format!("Downloading {id}"));
-        let ready = listed(&list, entry, id).and_then(|p| {
+        from_here.push(entry.clone());
+    }
+    let old = from_here.len();
+    from_here.extend(fresh.iter().cloned());
+    let mut stays_off = BTreeSet::new();
+    for (n, (entry, got)) in from_here.iter().zip(crate::whole::fetch_all(ui, &list, &from_here)).enumerate() {
+        let (id, is_new) = (&entry.id, n >= old);
+        let ready = got.and_then(|p| {
+            let repaints = !options.allow_design && !design(&p.manifest, &p.files).repaints.is_empty();
+            if is_new {
+                return if repaints { Err("it would change how your panel looks".into()) } else { complete(&look.state, Some(&list), vec![p], false) };
+            }
             // A release can be called 1.2.0 and still hold the old file. Without this it would be offered again for ever.
             let installed = &look.state.extensions[id].manifest.version;
             if !newer(&p.manifest.version, installed) {
                 return Err(format!("it is offered as {}, but the file in it says {}, which is not newer than yours. Its maker has to correct that", entry.version, p.manifest.version));
             }
-            if !options.allow_design && !design(&p.manifest, &p.files).repaints.is_empty() {
+            if repaints {
                 return Err("the new version repaints the whole panel".to_string());
             }
             if !now_at.contains_key(id) {
@@ -1085,34 +1151,26 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
             Ok(more) => {
                 for p in more {
                     if !packages.iter().any(|q| q.manifest.id == p.manifest.id) {
+                        if is_new {
+                            stays_off.insert(p.manifest.id.clone());
+                        }
                         packages.push(p);
                     }
                 }
             }
+            Err(why) if is_new => ui.step(Dot::Care, "Left out", &format!("{id}: {why}")),
             Err(why) => {
                 ui.step(Dot::Bad, "Skipped", &format!("{id}: {why}"));
                 failed.push((id.clone(), why));
             }
         }
     }
-    let mut stays_off = BTreeSet::new();
-    for entry in &fresh {
-        ui.busy(&format!("Downloading {}", entry.id));
-        let ready = listed(&list, entry, &entry.id).and_then(|p| if !options.allow_design && !design(&p.manifest, &p.files).repaints.is_empty() { Err("it would change how your panel looks".into()) } else { complete(&look.state, Some(&list), vec![p], false) });
-        match ready {
-            Ok(more) => {
-                for p in more.into_iter().filter(|p| !packages.iter().any(|q| q.manifest.id == p.manifest.id)).collect::<Vec<_>>() {
-                    stays_off.insert(p.manifest.id.clone());
-                    packages.push(p);
-                }
-            }
-            Err(why) => ui.step(Dot::Care, "Left out", &format!("{}: {why}", entry.id)),
-        }
-    }
+    let mut packages = complete(&look.state, Some(&list), packages, false)?;
+    // The page goes last: until then the one that is there can say that something was cut off.
+    packages.extend(page.map(|_| crate::admin::package()).transpose()?);
     let mut updated = Vec::new();
     if !packages.is_empty() {
-        let packages = complete(&look.state, Some(&list), packages, false)?;
-        let batch = install_all(panel, store, ui, look, &Task { command: "update", packages: &packages, from: trusted, whole: false, off: stays_off })?;
+        let batch = install_all(panel, store, ui, look, &Task { command: UPDATE, packages: &packages, from: trusted, whole: false, off: stays_off, database: false })?;
         updated = batch.done;
         if let Some(known) = &mut store.memory.everything {
             known.extend(updated.iter().filter(|id| fresh.iter().any(|e| e.id == **id)).cloned());
@@ -1120,12 +1178,35 @@ pub fn update(panel: &Panel, store: &mut Store, ui: &mut Ui, only: &[String], op
         }
         failed.extend(batch.failed);
     }
+    let way_back = |ui: &Ui| ui.line(&format!("Changed your mind? {}{}", ui.cmd("blx undo"), if updated.len() > 1 { format!(" takes all {} back", updated.len()) } else { String::new() }));
     if !failed.is_empty() {
+        if !updated.is_empty() {
+            way_back(ui);
+        }
         return Err(format!("{} updated, {} kept on the old version. Your panel is running.", updated.len(), failed.len()));
     }
     finish(ui);
-    ui.line(&format!("Changed your mind? {}", ui.cmd("blx undo")));
+    way_back(ui);
     Ok(json!({"updated": updated, "withdrawn": gone_data}))
+}
+
+/// The name of an update among the restore points.
+const UPDATE: &str = "update";
+
+/// The same line again after a cut: what it had begun goes back first, then it starts anew, so that one way back is left at the end. Not when
+/// somebody changed one of its extensions since. Then the step stays as it is, and `blx undo --cut-off` still knows it.
+fn same_again(panel: &Panel, store: &mut Store, ui: &mut Ui, command: &str, options: &Options) -> Result<(), String> {
+    let Some(last) = store.stopped_for_certain().pop().filter(|p| p.command == command && !options.dry_run && store.cut_off().is_some_and(|c| c.number == p.number)) else { return Ok(()) };
+    let state = panel.state()?;
+    let untouched = |c: &Change| state.extensions.get(&c.id).is_none_or(|e| Some(&e.manifest.version) == c.after.as_ref() || Some(&e.manifest.version) == c.before.as_ref().map(|b| &b.version));
+    if !last.changes.iter().all(untouched) {
+        return Ok(());
+    }
+    ui.step(Dot::Care, "Again", "this was cut off before. What it had begun goes back first, then it starts anew");
+    // Only what somebody put into one that is new since then needs a word.
+    let empty = |c: &Change| c.before.is_some() || !state.extensions.contains_key(&c.id) || (panel.rows(&c.id).is_ok_and(|rows| Rows::read(&rows).settings.is_empty()) && panel.uploads(&c.id) == 0);
+    let yes = options.yes || last.changes.iter().all(empty);
+    undo(panel, store, ui, Some(&last.number.to_string()), &Options { yes, with_database: false, kit: None, directory: None, ..*options }).map(|_| ())
 }
 
 /// A setup written by `blx kit save`.
@@ -1204,10 +1285,11 @@ pub fn kit(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options: &
         let kit = list.kits.iter().find(|k| k.id == what).ok_or_else(|| format!("There is no kit called {}. See blx kit.", package::plain(what)))?;
         (kit.name.clone(), kit.extensions.clone())
     };
+    same_again(panel, store, ui, &format!("kit {name}"), options)?;
     let look = look_at(panel, ui)?;
     look.healthy()?;
     ui.line(&ui.bold(&name));
-    let mut packages = Vec::new();
+    let mut missing = Vec::new();
     if let Some(twice) = ids.iter().enumerate().find(|(n, id)| ids[..*n].contains(id)).map(|(_, id)| id) {
         return Err(format!("The kit names {} twice. Nothing was changed.", package::plain(twice)));
     }
@@ -1220,13 +1302,14 @@ pub fn kit(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options: &
             Some(_) => return Err(format!("{id} is installed but off. Turn it on first: blx on {id}")),
             None if look.state.invalid.contains_key(id) => return Err(format!("{id} lies in the panel, but the panel cannot read it. Nothing was changed. {}", ways_out(id))),
             None => {
-                let list = list.as_ref().map_err(Clone::clone)?;
-                let entry = list.need(id)?;
-                ui.busy(&format!("Downloading {id}"));
-                packages.push(listed(list, entry, id)?);
+                missing.push(list.as_ref().map_err(Clone::clone)?.need(id)?.clone());
             }
         }
     }
+    let packages = match &list {
+        Ok(list) => crate::whole::fetch_all(ui, list, &missing).into_iter().collect::<Result<Vec<_>, _>>()?,
+        Err(_) => Vec::new(),
+    };
     let packages = complete(&look.state, list.as_ref().ok(), packages, false)?;
     for p in &packages {
         ui.step(Dot::Good, "Adds", &format!("{} {}", p.manifest.name, p.manifest.version));
@@ -1245,7 +1328,7 @@ pub fn kit(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options: &
     if ui.can_ask() && !options.yes && !ui.ask(&format!("Add {}?", count(packages.len(), "extension"))) {
         return Err("Nothing was changed.".into());
     }
-    let batch = install_all(panel, store, ui, look, &Task { command: &format!("kit {name}"), packages: &packages, from: Origins::new(), whole: true, off: BTreeSet::new() })?;
+    let batch = install_all(panel, store, ui, look, &Task { command: &format!("kit {name}"), packages: &packages, from: Origins::new(), whole: true, off: BTreeSet::new(), database: false })?;
     if !batch.failed.is_empty() {
         return Err(format!("The kit was not installed, because {} did not work. Your panel is as it was before.", batch.failed[0].0));
     }
@@ -1463,7 +1546,7 @@ pub fn remove(panel: &Panel, store: &mut Store, ui: &mut Ui, id: &str, options: 
         store.write_point(&point)?;
         panel.wear("classic", look.state.crashed)?;
     }
-    give_back(panel, ui, id);
+    give_back(panel, ui, &[id]);
     if let Err(why) = panel.expect(&["p:extension:remove", id], look.state.crashed) {
         settle_theme(panel, &look.state.theme)?;
         return Err(store.failed(&mut point, format!("{name} was not removed: {why}")));
@@ -1550,18 +1633,53 @@ fn cleans_up(files: &package::Files) -> bool {
 }
 
 /// Puts extensions back to how a point remembers them.
-fn files_back(panel: &Panel, store: &Store, point: &Point, changes: &[Change]) -> Result<(), String> {
-    // Many that were not there before go out together, which takes a tenth of the time. Whatever that leaves goes one by one, with more care.
-    let new: Vec<&str> = changes.iter().filter(|c| c.before.is_none()).map(|c| c.id.as_str()).collect();
-    if new.len() > 3 {
+pub fn files_back(panel: &Panel, store: &Store, point: &Point, changes: &[Change]) -> Result<(), String> {
+    let mut rest: Vec<&Change> = changes.iter().collect();
+    // Many go back together, which takes a fraction of the time. Whatever that leaves goes one by one, with more care.
+    if changes.len() > 1 {
         let state = panel.state()?;
-        if !state.crashed {
-            crate::whole::remove_many(panel, &new, &state);
+        rest = not_back(panel, store, point, rest, &state)?;
+        if state.crashed {
+            return put_back_crashed(panel, store, point, &rest, &state);
+        }
+        let new: Vec<&str> = rest.iter().filter(|c| c.before.is_none()).map(|c| c.id.as_str()).collect();
+        if new.len() > 1 {
+            crate::batch::remove_many(panel, &new, &state);
+        }
+        let on = |id: &str| state.extensions.get(id).map(|e| e.enabled);
+        let old: Vec<&Change> = rest.iter().filter(|c| c.files && c.before.as_ref().is_some_and(|b| !b.raw && on(&c.id) == Some(b.enabled))).copied().collect();
+        if old.len() > 1 {
+            crate::batch::reinstall_many(panel, store, point, &old)?;
+        }
+        if new.len() > 1 || old.len() > 1 {
+            rest = not_back(panel, store, point, rest, &panel.state()?)?;
         }
     }
-    let now = panel.state()?;
-    let there = |c: &&Change| c.before.is_some() || now.extensions.contains_key(&c.id) || now.invalid.contains_key(&c.id);
-    changes.iter().filter(there).try_for_each(|change| put_back(panel, store, point, change, &panel.state()?).map_err(|why| format!("{} could not be put back: {why}", change.id)))
+    rest.into_iter().try_for_each(|change| put_back(panel, store, point, change, &panel.state()?).map_err(|why| format!("{} could not be put back: {why}", change.id)))
+}
+
+/// Those that do not lie there as the point remembers them, each file looked at. After a cut most of them were never touched.
+fn not_back<'a>(panel: &Panel, store: &Store, point: &Point, changes: Vec<&'a Change>, now: &State) -> Result<Vec<&'a Change>, String> {
+    let files = if changes.iter().any(|c| c.files) { panel.files()? } else { BTreeMap::new() };
+    let back = |c: &Change| -> Result<bool, String> {
+        // One with an error may have caught it from the change. Putting it back clears that.
+        if !same(now, c) || now.extensions.get(&c.id).is_some_and(|e| !e.error.is_empty()) {
+            return Ok(false);
+        }
+        if !c.files {
+            return Ok(true);
+        }
+        let saved = store.get(point, &format!("{}.tar.gz", c.id))?;
+        let saved = package::unpacked(flate2::read::GzDecoder::new(saved.as_slice()))?;
+        Ok(files.get(&c.id).zip(saved.get(&c.id)).is_some_and(|(now, was)| content_hash(now) == content_hash(was)))
+    };
+    let mut rest = Vec::new();
+    for change in changes {
+        if !back(change)? {
+            rest.push(change);
+        }
+    }
+    Ok(rest)
 }
 
 /// The files people uploaded into their settings. Gives the names of those extensions that had some.
@@ -2530,7 +2648,7 @@ pub fn theme(panel: &Panel, store: &mut Store, ui: &mut Ui, what: &str, options:
         }
         point
     } else {
-        let batch = install_all(panel, store, ui, look, &Task { command: &command, packages: &packages, from, whole: true, off: BTreeSet::new() })?;
+        let batch = install_all(panel, store, ui, look, &Task { command: &command, packages: &packages, from, whole: true, off: BTreeSet::new(), database: false })?;
         if !batch.failed.is_empty() {
             return Err("The theme was not installed. Your panel is as it was before.".into());
         }

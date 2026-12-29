@@ -4,8 +4,8 @@ import { Input, SLOT_NAMES, Switch, http, httpErrorToHuman, toast } from '@ptero
 import parts from './parts.js';
 import { Box, Command, Dot, Face, Go, Open, shown, useAction } from './ui.js';
 import { copy } from './ui.js';
-import { Bring } from './work.js';
-import { aboutOf, ago, has, nameOf, t } from './words.js';
+import { Bring, reason } from './work.js';
+import { aboutOf, ago, has, list, nameOf, t } from './words.js';
 
 export function Themes({ themes, preview, studio, refresh }) {
     const [busy, run] = useAction(refresh);
@@ -60,12 +60,38 @@ function Nightly({ on, refresh }) {
     return h(Box, { title: t('nightly'), note: t('nightlyText') }, h(Switch, { checked: on, disabled: busy, onChange: change, label: t('nightlyOn') }));
 }
 
+/** The way back over everything the last step brought. A few in one request, until nothing is left of it. */
+function LastStep({ step, refresh }) {
+    const [left, setLeft] = useState(null);
+    const back = async () => {
+        const bad = [];
+        setLeft(step.count);
+        try {
+            for (let more = step.count; more > 0;) {
+                const { data } = await http.post('/api/admin/extensions/byteprint/step/back', {}, { timeout: 300000 });
+                bad.push(...data.ended.filter((one) => one.why));
+                setLeft((more = data.ended.length ? data.left : 0));
+            }
+            bad.length ? toast.error(t('stepStayed', { names: list(bad.map((one) => nameOf({ id: one.id, name: one.id }))) })) : toast.success(t('stepIsBack'));
+        } catch (error) {
+            toast.error(error?.response?.data?.why ? reason(error).text : httpErrorToHuman(error));
+        }
+        await refresh();
+        setLeft(null);
+    };
+
+    return h(Box, { title: t('stepLast'), note: t('stepText', { count: step.count }) }, h('div', { className: 'byp-presses' },
+        h('button', { type: 'button', className: 'byp-quiet', disabled: left !== null, 'aria-busy': left !== null, onClick: back }, left === null ? t('stepBack', { count: step.count }) : t('stepLeft', { count: left })),
+        h('time', { className: 'byp-soft', dateTime: new Date(step.time * 1000).toISOString() }, ago(step.time))));
+}
+
 export function History({ notes, refresh }) {
     const points = notes.state?.points ?? [];
     const did = notes.did ?? [];
 
     return h('div', { className: 'byp-stack' },
         h(Nightly, { on: notes.nightly, refresh }),
+        notes.step?.count > 1 && h(LastStep, { step: notes.step, refresh }),
         h(Box, { title: t('changedHere'), note: t('changedText') }, did.length ? h('ul', { className: 'byp-list byp-long' }, did.map((one, n) => h(Did, { key: `${one.time}-${n}`, one }))) : h('p', { className: 'byp-text' }, t('nothingYet'))),
         points.length > 0 && h(Box, { title: t('changed') }, h('ul', { className: 'byp-list' }, points.map((point) => h(Point, { key: point.number, point })))),
         h(Box, { title: t('goBack'), note: t('goBackText') }, h(Command, { text: 'sudo blx undo', about: t('undoText') }), h(Command, { text: 'sudo blx off --all', about: t('emergency') })),

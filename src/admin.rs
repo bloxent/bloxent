@@ -18,7 +18,7 @@ macro_rules! files {
 const FILES: &[(&str, &str)] = files![
     "extension.json" "routes/admin.php" "src/ByteprintProvider.php" "src/NoteCommand.php" "src/Guard.php" "src/Bridge.php" "src/Home.php" "src/Shelf.php"
     "early.php" "src/Quick.php" "src/Kept.php" "src/Dates.php"
-    "src/PageData.php" "src/QuickFiles.php" "src/SettingWords.php" "src/Work.php" "src/Refused.php" "src/Before.php" "src/UpdateCommand.php" "src/LookCommand.php"
+    "src/PageData.php" "src/QuickFiles.php" "src/SettingWords.php" "src/Work.php" "src/Step.php" "src/Refused.php" "src/Before.php" "src/UpdateCommand.php" "src/LookCommand.php"
     "routes/server.php" "src/Jobs.php" "src/Health.php" "src/Beat.php" "src/Log.php" "src/Cleaner.php" "src/Secrets.php" "dist/health.js" "dist/log.js" "dist/late.js"
     "dist/client.js" "dist/client.css" "dist/page.js" "dist/places.js" "dist/words.js" "dist/known.js" "dist/ui.js"
     "dist/home.js" "dist/trouble.js" "dist/one.js" "dist/form.js" "dist/more.js" "dist/work.js" "dist/offer.js" "dist/rest.js"
@@ -51,7 +51,11 @@ fn half_way(point: &Point) -> bool {
 /// Whether the panel has the section from an earlier version of this program.
 pub fn older(panel: &Panel) -> bool {
     // The name belongs to Bloxent, so the panel alone says it. blx forgets what it installed when that is undone.
-    panel.state().is_ok_and(|s| s.extensions.get(ID).is_some_and(|e| e.enabled && crate::directory::newer(env!("CARGO_PKG_VERSION"), &e.manifest.version)))
+    panel.state().is_ok_and(|s| is_older(&s))
+}
+
+pub fn is_older(state: &crate::panel::State) -> bool {
+    state.extensions.get(ID).is_some_and(|e| e.enabled && crate::directory::newer(env!("CARGO_PKG_VERSION"), &e.manifest.version))
 }
 
 /// Writes the section into a folder as a file the panel takes. That way it gets onto a panel nobody has a terminal for.
