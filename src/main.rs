@@ -25,6 +25,7 @@ mod php;
 mod print;
 mod project;
 mod renew;
+mod shop;
 mod site;
 mod sdk;
 mod slips;
@@ -199,6 +200,7 @@ fn main() -> ExitCode {
     let (mut all, mut json, mut no_color, mut help) = (false, false, false, false);
     let (mut lab, mut name, mut wish) = (false, None::<String>, lab::Wish::default());
     let mut place = crate::names::var("PANEL").ok();
+    let mut shop_place = crate::names::var("SHOP").ok();
     let mut url = crate::names::var("URL").ok();
     let mut problem = None;
     let mut given: Vec<String> = std::env::args().skip(1).collect();
@@ -238,12 +240,13 @@ fn main() -> ExitCode {
             "--no-color" => no_color = true,
             "--help" | "-h" => help = true,
             "--version" | "-V" => words.insert(0, "version".into()),
-            "--panel" | "--kit" | "--url" | "--directory" | "--template" | "--type" | "--source" | "--to" | "--name" | "--port" | "--memory" | "--cpus" => {
+            "--shop" | "--panel" | "--kit" | "--url" | "--directory" | "--template" | "--type" | "--source" | "--to" | "--name" | "--port" | "--memory" | "--cpus" => {
                 value = value.or_else(|| args.next()).filter(|v| !v.starts_with("--"));
                 if value.is_none() {
                     problem = Some(format!("{flag} needs a value."));
                 }
                 match flag.as_str() {
+                    "--shop" => shop_place = value,
                     "--panel" => place = value,
                     "--to" => to = value,
                     "--name" => name = value,
@@ -286,6 +289,21 @@ fn main() -> ExitCode {
         [] => Err(format!("Which one? For example: blx {command} {example}")),
         _ => Err("One at a time, please.".to_string()),
     };
+    // A shop with Paymenter has the same words. Everything for it is called paymenter-<name>.
+    let for_shop = command == "install" && !rest.is_empty() && rest.iter().all(|w| w.starts_with("paymenter-") && !ops::is_path(w));
+    if command == "shop" || for_shop {
+        let given = shop::Wish { place: shop_place.or(config.shop.clone()), panel: place.or(config.panel.clone()), directory: options.directory.clone().or(config.directory.clone()), yes: options.yes, dry_run: options.dry_run, with_database: options.with_database };
+        if remember {
+            config.shop = given.place.as_deref().map(|p| if p.starts_with("docker:") { p.to_string() } else { panel::whole(p) });
+        }
+        let result = match problem {
+            Some(why) => Err(why),
+            None if remember && config.save().is_err() => Err("This could not be remembered. Run blx with sudo.".into()),
+            None => shop::run(&mut ui, if for_shop { &words } else { &rest }, &given),
+        };
+        ui.finish("shop", &result);
+        return if result.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     // Mistakes in the command itself end with code 2, before anything is touched.
     let usage = problem.map(Err).unwrap_or_else(|| match command.as_str() {
         "help" | "version" => Ok(()),
@@ -350,7 +368,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if command == "completions" {
-        let names = HELP.iter().chain(BUILD).filter_map(|(what, _)| what.split_whitespace().next()).chain(["watch", "export"]);
+        let names = HELP.iter().chain(shop::WORDS).chain(BUILD).filter_map(|(what, _)| what.split_whitespace().next()).chain(["watch", "export"]);
         let mut names: Vec<&str> = names.collect();
         names.sort_unstable();
         names.dedup();
@@ -368,7 +386,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if command == "help" && json {
-        let commands: Vec<_> = HELP.iter().chain(BUILD).map(|(what, text)| serde_json::json!({"command": what, "text": text})).collect();
+        let commands: Vec<_> = HELP.iter().chain(shop::WORDS).chain(BUILD).map(|(what, text)| serde_json::json!({"command": what, "text": text})).collect();
         ui.finish("help", &Ok(commands.into()));
         return ExitCode::SUCCESS;
     }
@@ -376,6 +394,11 @@ fn main() -> ExitCode {
         ui.line(&format!("{} {}", ui.bold("Bloxent"), ui.soft("by Zrzur. Build, install and manage extensions and themes for Pterodactyl v2.")));
         ui.line("");
         for (what, text) in HELP {
+            ui.line(&format!("  {} {}", ui.cmd(&format!("blx {what:<21}")), ui.soft(text)));
+        }
+        ui.line("");
+        ui.line(&ui.bold("A shop with Paymenter"));
+        for (what, text) in shop::WORDS {
             ui.line(&format!("  {} {}", ui.cmd(&format!("blx {what:<21}")), ui.soft(text)));
         }
         ui.line("");

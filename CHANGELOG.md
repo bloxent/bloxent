@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- **Your shop too.** `blx shop` does for [Paymenter](https://paymenter.org) what `blx` does for the panel: `install`, `update`, `undo`, `off`, `on`, `remove`,
+  `search`, `check`, `history`. It finds the shop by itself, installed directly or in Docker
+- Before every change the database and the old files are copied. An extension that makes the shop worse goes back by itself, and you read why
+- `blx shop kit host` sets up shop and panel in one step, `blx shop connect` pairs the two
+- The page **Bloxent** in the admin area of the shop does the same with a press. `install.sh -s -- --shop` brings it
+- For builders: `blx shop new MyNotes` starts an extension for Paymenter, `blx shop install ./MyNotes` tries it, `blx shop pack ./MyNotes` makes one zip of it
+- The extensions for the shop have a list of their own. Nothing changes for a panel, or for an older `blx`
+
 ## 0.7.1
 
 - **An update of many extensions is one step.** `blx update` keeps what is there once, puts the new versions in a few at a time and looks at the panel after

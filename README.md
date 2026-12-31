@@ -1,6 +1,6 @@
 # Bloxent
 
-Extensions and a new look for Pterodactyl v2. Installed with one command, undone with another. A volunteer project by Zrzur.
+Extensions and a new look for Pterodactyl v2 and for Paymenter. Installed with one command, undone with another. A volunteer project by Zrzur.
 
 ![A panel with Bloxent: every server stands in the landscape of its game, with its load and its buttons](art/panel.webp)
 
@@ -79,6 +79,16 @@ reported as installed. `blx` looks. If the panel is worse afterwards, everything
     ● Restore    point saved
     ● Install    Good: the panel stopped working, the page does not answer any more
     ● Good was not installed. Your panel is as it was before.
+
+## Your shop too
+
+You sell with [Paymenter](https://paymenter.org)? The same words work there, with extensions made for it and a page **Bloxent** in its admin area:
+
+    blx shop install bloxent
+    blx shop kit host
+
+The second line joins shop and panel: people buy, the server is made, one sign-in opens both, and with Roost they look alike.
+[Everything about the shop](docs/paymenter.md)
 
 ## If you run a panel
 

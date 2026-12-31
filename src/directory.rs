@@ -29,6 +29,9 @@ pub struct Kit {
     #[serde(default)]
     pub description: String,
     pub extensions: Vec<String>,
+    /// In the list for shops: what belongs into the panel beside it.
+    #[serde(default)]
+    pub panel: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

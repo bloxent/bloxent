@@ -3,6 +3,7 @@
 #   curl -fsSL https://github.com/bloxent/bloxent/releases/latest/download/install.sh | sh
 #   curl -fsSL https://github.com/bloxent/bloxent/releases/latest/download/install.sh | sh -s -- --kit starter      only one kit
 #   … | sh -s -- --only-tool      no extensions, no theme        … | sh -s -- --no-theme      your panel keeps its look
+#   … | sh -s -- --shop      for a shop with Paymenter instead of a panel
 #   curl -fsSL https://github.com/bloxent/bloxent/releases/latest/download/install.sh | sh -s -- --remove
 set -eu
 
@@ -13,15 +14,17 @@ main() {
     list=${BLX_BASE:+$base/list.json}
     list=${list:-https://raw.githubusercontent.com/bloxent/list/main/extensions.json}
     target=/usr/local/bin/blx
-    kit='' panel='' remove='' only='' theme=''
+    kit='' panel='' remove='' only='' theme='' shop=''
     while [ $# -gt 0 ]; do
         case $1 in
             --kit) kit=${2:?"--kit needs a name"}; shift ;;
             --panel) panel=${2:?"--panel needs a place"}; shift ;;
             --only-tool) only=--only-tool ;;
             --no-theme) theme=--no-theme ;;
+            --shop) shop=yes ;;
+            --shop=*) shop=${1#*=} ;;
             --remove) remove=yes ;;
-            *) stop "$1 is not known. Use --kit NAME, --only-tool, --no-theme, --panel PLACE or --remove." ;;
+            *) stop "$1 is not known. Use --kit NAME, --only-tool, --no-theme, --panel PLACE, --shop or --remove." ;;
         esac
         shift
     done
@@ -93,6 +96,16 @@ main() {
         $sudo ln -s "$target" /usr/bin/blx
     fi
 
+    # For a shop with Paymenter: the page Bloxent in its admin area. A panel beside it is left alone.
+    if [ "$shop" ]; then
+        set -- shop install bloxent
+        [ "$shop" = yes ] || set -- "$@" --shop "$shop"
+        [ -z "${BLX_BASE:-}" ] || set -- "$@" --directory "$list"
+        $sudo "$target" "$@" || stop "blx is installed. If the shop is somewhere else: ${sudo:+sudo }blx shop install bloxent --shop /path/to/paymenter"
+        [ -z "$kit" ] || { shift 3; $sudo "$target" shop kit "$kit" "$@" ${panel:+--panel "$panel"}; }
+        say "Open the admin area of your shop: everything else is on the page Bloxent."
+        return
+    fi
     set -- --directory "$list" --source "$base" --remember
     [ -z "$panel" ] || set -- "$@" --panel "$panel"
     if ! $sudo "$target" info "$@"; then

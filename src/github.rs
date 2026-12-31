@@ -161,6 +161,20 @@ impl Place {
         self.pick(release, id, pretended)
     }
 
+    /// The one .zip of a release, for a shop with Paymenter.
+    pub fn find_zip(&self) -> Result<Found, String> {
+        let (base, pretended) = base();
+        let which = self.tag.as_ref().map_or("latest".to_string(), |tag| format!("tags/{tag}"));
+        let answer = ask(&format!("{base}/repos/{}/releases/{which}", self.project), &format!("{} has no finished release on GitHub, or it is private.", self.project))?;
+        let mut release: Release = serde_json::from_slice(&answer).map_err(|_| UNCLEAR.to_string())?;
+        release.assets.retain(|a| self.file.as_ref().map_or(a.name.to_lowercase().ends_with(".zip"), |f| *f == a.name));
+        let [asset] = release.assets.as_slice() else {
+            return Err(if release.assets.is_empty() { format!("The release of {} has no .zip file. Download it from its page and install that file.", self.project) } else { format!("The release of {} has several files: {}. Copy the link of the one you want.", self.project, release.assets.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ")) });
+        };
+        let named = Place { project: self.project.clone(), tag: self.tag.clone(), file: Some(asset.name.clone()) };
+        named.pick(release, None, pretended)
+    }
+
     fn pick(&self, release: Release, id: Option<&str>, pretended: bool) -> Result<Found, String> {
         let tag = plain(&release.tag_name);
         let mut files: Vec<Asset> = release.assets.into_iter().filter(|a| self.file.as_ref().map_or(a.name.ends_with(".blx") || a.name.ends_with(".byp"), |f| *f == a.name)).collect();

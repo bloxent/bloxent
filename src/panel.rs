@@ -304,7 +304,7 @@ impl Panel {
     }
 
     /// Every running container with the image it was made from.
-    fn running() -> Result<String, String> {
+    pub fn running() -> Result<String, String> {
         let list = match docker().args(["ps", "-q"]).output() {
             Ok(list) if list.status.success() => String::from_utf8_lossy(&list.stdout).into_owned(),
             Ok(_) => return Err("There is no panel in /var/www/pterodactyl, and Docker does not answer. Start Docker, run blx with sudo, or use --panel /path/to/panel.".into()),
@@ -774,7 +774,7 @@ $b = @file_get_contents($u, false, $c); $s = 0; foreach ($http_response_header ?
         self.stage_as(&self.handed(), bytes, unpack)
     }
 
-    fn stage_as(&self, begins: &str, bytes: &[u8], unpack: bool) -> Result<String, String> {
+    pub fn stage_as(&self, begins: &str, bytes: &[u8], unpack: bool) -> Result<String, String> {
         let script = if unpack {
             "umask 077; d=$(mktemp -d \"$1XXXXXX\") && tar -xpzf - -C \"$d\" && echo \"$d\""
         } else {

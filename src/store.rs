@@ -393,6 +393,9 @@ pub struct Config {
     /// Where blx itself was downloaded from.
     #[serde(default)]
     pub source: Option<String>,
+    /// The shop with Paymenter.
+    #[serde(default)]
+    pub shop: Option<String>,
 }
 
 impl Config {
